@@ -12,6 +12,9 @@ npm install
 npm start
 ```
 
+
+
+
 ## Kullanım
 
 - **Taşa tıkla:** taş büyür, arkası döner ve milestone planı görünür. Plan taş ne kadar küçük olursa olsun en az %100 boyutta açılır, yazılar okunur kalır.
@@ -109,6 +112,7 @@ Claude Code'da kurmak için klasörü kopyala:
 ```
 xcopy /E /I skills\milestone-stone %USERPROFILE%\.claude\skills\milestone-stone
 ```
+
 
 Skill dosyayı `scripts/stone.js` ile doğrulayıp atomik yazar, bu yüzden Node yüklü olmalı.
 
