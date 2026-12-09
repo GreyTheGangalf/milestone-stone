@@ -4,18 +4,23 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { createStore } = require('./store');
-const { loadConfig, createGithubPoller } = require('./remote');
+const { createGithubPoller } = require('./remote');
+const { loadSources, cacheFile, readCache, mostRecent, seedFromLegacy, shortName } = require('./sources');
 const { SIZES, SCALE_STEP, clampScale, sizeName, loadPrefs, savePrefs } = require('./prefs');
-const { findNewlyCompleted, completionMessage, progressSummary } = require('./notify');
+const { findNewlyCompleted, findNewlySealed, completionMessage, progressSummary } = require('./notify');
 const { localDay, addDay, loadActivity, saveActivity, madeProgress, summary } = require('./stats');
 
 // The state file lives in a fixed place so the skill can read and write it too:
 // %USERPROFILE%\.milestone-stone\milestones.json
 const DATA_DIR = path.join(os.homedir(), '.milestone-stone');
 const DATA_FILE = path.join(DATA_DIR, 'milestones.json');
-// Optional: %USERPROFILE%\.milestone-stone\config.json switches to GitHub mode.
-// Without it the widget works on the local file only. See config.example.json.
+// Optional: %USERPROFILE%\.milestone-stone\config.json switches to GitHub mode
+// and lists the repositories to watch. Without it the widget works on the
+// local file only. See config.example.json.
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
+// GitHub mode: a local copy of each watched repository's milestones.json.
+const REPOS_DIR = path.join(DATA_DIR, 'repos');
+const TEMPLATE_FILE = path.join(__dirname, 'milestones.json');
 // Preferences of this computer (size, position, always on top, notifications, sound).
 const PREFS_FILE = path.join(DATA_DIR, 'prefs.json');
 // Days with progress, for the streak.
@@ -35,17 +40,17 @@ const CLOSED_SCALE = 0.27;
 // The sealing sound plays without a click when the skill seals a stone.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
-const store = createStore({
-  dataFile: DATA_FILE,
-  templateFile: path.join(__dirname, 'milestones.json')
-});
+let store = null;                  // reads and writes the file the stone shows now
+let dataFile = DATA_FILE;          // that file: milestones.json, or a repository's copy in repos\
+let sources = null;                // GitHub mode: { intervalMinutes, repos }; null in local mode
+let active = null;                 // GitHub mode: the repository the stone shows
+const pollers = new Map();         // repository key -> poller
+const lastSeen = new Map();        // file -> copy of the plan we last saw, to spot new completions and ticks
 
 let win = null;
 let tray = null;
-let poller = null;
 let prefs = null;
 let activity = { days: [] };
-let lastSeen = null;               // copy of the state we last showed, to spot new completions and ticks
 let hidden = false;                // hidden to the tray for this run only
 let drag = null;                   // window position when a drag started
 let cardOpen = false;
@@ -77,11 +82,13 @@ function start() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   prefs = loadPrefs(PREFS_FILE);
   activity = loadActivity(ACTIVITY_FILE);
-  lastSeen = snapshot(store.init());
+  sources = readSources();
+  if (sources) active = startingRepo();
+  openStore(active ? cacheFile(REPOS_DIR, active) : DATA_FILE);
 
   createWindow();
   createTray();
-  startGithubSource();
+  startPollers();
 
   // Right after Windows starts, the screen size and the taskbar may not be
   // settled yet, so the corner moves. Place the stone again when the screen
@@ -90,12 +97,22 @@ function start() {
   for (const ms of [2000, 8000, 30000]) setTimeout(placeWindow, ms);
   powerMonitor.on('resume', placeWindow);
   powerMonitor.on('unlock-screen', placeWindow);
+}
 
-  // Refresh the stone when the file changes from outside (e.g. the skill).
-  // The store filters out the widget's own writes and half-written/corrupt files.
-  fs.watchFile(DATA_FILE, { interval: 1000 }, () => {
+// Shows `file` on the stone: reads it (from the template if it is missing)
+// and watches it. Refreshes the stone when the file changes from outside (the
+// skill, a hand edit, a pull from GitHub). The store filters out the widget's
+// own writes and half-written/corrupt files.
+function openStore(file) {
+  if (store) fs.unwatchFile(dataFile);
+  dataFile = file;
+  store = createStore({ dataFile, templateFile: TEMPLATE_FILE });
+  const state = store.init();
+  if (!lastSeen.has(dataFile)) lastSeen.set(dataFile, snapshot(state));
+  fs.watchFile(dataFile, { interval: 1000 }, () => {
     if (store.checkExternalChange()) externalChange();
   });
+  return state;
 }
 
 function createWindow() {
@@ -111,7 +128,7 @@ function createWindow() {
   win.setIgnoreMouseEvents(true, { forward: true });
   win.loadFile('index.html');
 
-  win.webContents.on('did-finish-load', () => { win.webContents.setZoomFactor(openScale()); sendView(); });
+  win.webContents.on('did-finish-load', () => { win.webContents.setZoomFactor(openScale()); sendView(); sendSource(false); });
   // The stone always shows when the app starts, even if it was hidden last time.
   win.once('ready-to-show', () => { placeWindow(); win.showInactive(); });
 
@@ -295,6 +312,7 @@ function updateTrayMenu() {
 
   const template = [
     { label: hidden ? 'Taşı göster' : 'Taşı gizle', click: () => (hidden ? showStone() : hideStone()) },
+    ...projectMenu(),
     { label: 'Boyut', submenu: sizeMenu },
     { label: 'Köşeye geri al', enabled: !!prefs.position, click: resetPosition },
     { label: 'Her zaman üstte tut', type: 'checkbox', checked: prefs.alwaysOnTop, click: (i) => setAlwaysOnTop(i.checked) },
@@ -315,13 +333,34 @@ function updateTrayMenu() {
       ]
     }
   ];
-  if (poller) template.push({ label: "GitHub'dan şimdi çek", click: () => poller.pollNow() });
+  if (pollers.size) template.push({ label: "GitHub'dan şimdi çek", click: pollAllNow });
   template.push({ type: 'separator' }, { label: 'Taşı kapat', click: quit });
 
   tray.setContextMenu(Menu.buildFromTemplate(template));
   const state = store.read();
   const { streak } = summary(state, activity);
-  tray.setToolTip(progressSummary(state) + (streak > 1 ? ` · ${streak} gündür ilerliyor` : ''));
+  const where = active ? ` · ${shortName(active)}` : '';
+  // Windows cuts tray tooltips at 127 characters.
+  tray.setToolTip((progressSummary(state) + where + (streak > 1 ? ` · ${streak} gündür ilerliyor` : '')).slice(0, 127));
+}
+
+// "Proje" in the tray menu: follow the most recent change, or keep one repository.
+function projectMenu() {
+  if (!sources) return [];
+  const pinned = prefs.repo && sources.repos.some(r => r.key === prefs.repo) ? prefs.repo : null;
+  const items = [{
+    label: 'Otomatik: en son hareket eden', type: 'radio', checked: !pinned,
+    click: () => { prefs.repo = null; updatePrefs(); followMostRecent(); }
+  }, { type: 'separator' }];
+  for (const r of sources.repos) {
+    const s = readCache(cacheFile(REPOS_DIR, r));
+    items.push({
+      label: `${r.repo}${s ? '  ·  ' + progressSummary(s).replace(/^Milestone Taşı · /, '') : '  ·  henüz çekilmedi'}`,
+      type: 'radio', checked: pinned === r.key, enabled: !!s || r === active,
+      click: () => { prefs.repo = r.key; updatePrefs(); switchTo(r); }
+    });
+  }
+  return [{ label: `Proje: ${active ? shortName(active) : '-'}`, submenu: items }];
 }
 
 function quit() {
@@ -342,8 +381,8 @@ function recordProgress(prev, next) {
 }
 
 function stateChanged(state) {
-  recordProgress(lastSeen, state);
-  lastSeen = snapshot(state);
+  recordProgress(lastSeen.get(dataFile), state);
+  lastSeen.set(dataFile, snapshot(state));
   notifyRenderer('stats-changed');
   updateTrayMenu();
 }
@@ -356,7 +395,7 @@ function externalChange() {
   notifyRenderer('external-change');
   const state = store.read();
   if (prefs.notifications) {
-    for (const m of findNewlyCompleted(lastSeen, state)) showCompletion(m);
+    for (const m of findNewlyCompleted(lastSeen.get(dataFile), state)) showCompletion(m, false, active);
   }
   stateChanged(state);
 }
@@ -366,40 +405,146 @@ function sampleMilestone() {
   return (state && state.milestones[state.current]) || { id: 'M0', title: '' };
 }
 
-function showCompletion(m, force = false) {
+// `source` is the repository the milestone belongs to (GitHub mode). Its name
+// goes in the title when more than one repository is watched, and clicking the
+// notification shows that repository's plan.
+function showCompletion(m, force = false, source = null) {
   if (!Notification.isSupported()) { console.warn('[milestone-stone] notifications are not supported here'); return; }
   if (!force && !prefs.notifications) return;
-  const { title, body } = completionMessage(m);
-  const n = new Notification({ title, body, icon: NOTIFY_ICON, silent: false });
+  const msg = completionMessage(m);
+  const title = source && sources && sources.repos.length > 1 ? `${shortName(source)} · ${msg.title}` : msg.title;
+  const n = new Notification({ title, body: msg.body, icon: NOTIFY_ICON, silent: false });
   liveNotifications.add(n);
   const release = () => liveNotifications.delete(n);
-  n.on('click', () => { showStone(); notifyRenderer('open-card'); release(); });
+  n.on('click', () => {
+    if (source && source !== active) {
+      // If the stone was kept on one repository, keep it on this one now,
+      // so the tray menu and the next pulls agree with what is shown.
+      if (prefs.repo) { prefs.repo = source.key; updatePrefs(); }
+      switchTo(source);
+    }
+    showStone(); notifyRenderer('open-card'); release();
+  });
   n.on('close', release);
   n.on('failed', (_e, err) => { console.warn(`[milestone-stone] notification failed: ${err}`); release(); });
   n.show();
 }
 
-// GitHub mode: pull the file from a repository every few minutes and write it
-// over the local file. The local file stays the cache, so on a network error
-// or offline start the stone shows the last state it had.
+// --- GitHub mode: several repositories ------------------------------------------
+// Each watched repository is pulled every few minutes into its own local copy
+// (repos\<owner>__<name>.json). The local copy stays the cache, so on a network
+// error or an offline start the stone shows the last state it had. Ticks made
+// on the stone go to the copy of the repository shown, and a pull never removes
+// them (see keepLocalTicks in remote.js).
 // A private repository needs a token in config.json (see README).
-function startGithubSource() {
-  let config;
-  try { config = loadConfig(CONFIG_FILE); }
-  catch (e) { console.warn(`[milestone-stone] ${CONFIG_FILE} ignored, staying in local mode: ${e.message}`); return; }
-  if (!config) return;
+function readSources() {
+  try { return loadSources(CONFIG_FILE); }
+  catch (e) { console.warn(`[milestone-stone] ${CONFIG_FILE} ignored, staying in local mode: ${e.message}`); return null; }
+}
 
-  poller = createGithubPoller({
-    config,
-    dataFile: DATA_FILE,
-    fetch: net.fetch,   // Chromium's network stack: follows the Windows proxy settings
-    onUpdate: () => { if (store.checkExternalChange()) externalChange(); }
+function cacheStates() {
+  const states = new Map();
+  for (const r of sources.repos) states.set(r.key, readCache(cacheFile(REPOS_DIR, r)));
+  return states;
+}
+
+// The repository to show when the app starts: the one picked in the tray, or
+// the one changed last. Before v0.7 the single repository was kept in
+// milestones.json; its copy (with the ticks made on the stone) becomes the
+// first repository's copy.
+function startingRepo() {
+  const first = sources.repos[0];
+  if (seedFromLegacy(DATA_FILE, cacheFile(REPOS_DIR, first))) {
+    console.log(`[milestone-stone] moved the plan in ${DATA_FILE} to the copy of ${first.repo}`);
+  }
+  const pinned = sources.repos.find(r => r.key === prefs.repo);
+  return pinned || mostRecent(sources.repos, cacheStates()) || first;
+}
+
+function startPollers() {
+  if (!sources) return;
+  fs.mkdirSync(REPOS_DIR, { recursive: true });
+  for (const r of sources.repos) {
+    const file = cacheFile(REPOS_DIR, r);
+    if (!lastSeen.has(file)) lastSeen.set(file, readCache(file));
+  }
+  sources.repos.forEach((r, i) => {
+    const poller = createGithubPoller({
+      config: r,
+      dataFile: cacheFile(REPOS_DIR, r),
+      fetch: net.fetch,   // Chromium's network stack: follows the Windows proxy settings
+      onUpdate: () => repoUpdated(r)
+    });
+    pollers.set(r.key, poller);
+    // A few seconds apart, so the first pulls do not all go out at once.
+    setTimeout(() => poller.start(), i * 3000);
+    console.log(`[milestone-stone] GitHub mode: ${r.repo}/${r.path} (${r.branch}), every ${r.intervalMinutes} min`
+      + (r.token ? ', with token' : ''));
   });
-  poller.start();
-  powerMonitor.on('resume', () => poller.pollNow());
+  powerMonitor.on('resume', pollAllNow);
   updateTrayMenu();
-  console.log(`[milestone-stone] GitHub mode: ${config.repo}/${config.path} (${config.branch}), every ${config.intervalMinutes} min`
-    + (config.token ? ', with token' : ''));
+}
+
+function pollAllNow() {
+  for (const p of pollers.values()) p.pollNow();
+}
+
+// A pull wrote new content into a repository's copy.
+function repoUpdated(r) {
+  if (r === active) {
+    if (store.checkExternalChange()) externalChange();
+    return;
+  }
+  const file = cacheFile(REPOS_DIR, r);
+  const state = readCache(file);
+  if (!state) return;
+  const pinned = sources.repos.some(x => x.key === prefs.repo);
+  if (!pinned && mostRecent(sources.repos, cacheStates()) === r) {
+    switchTo(r);   // plays the seal there if this change sealed a stone
+    return;
+  }
+  // Not shown: notify about a completion there, and remember what we saw.
+  const before = lastSeen.get(file);
+  if (prefs.notifications) for (const m of findNewlyCompleted(before, state)) showCompletion(m, false, r);
+  if (before) recordProgress(before, state);
+  lastSeen.set(file, snapshot(state));
+  updateTrayMenu();
+}
+
+// In "Otomatik" mode, show the repository changed last.
+function followMostRecent() {
+  const r = mostRecent(sources.repos, cacheStates());
+  if (r && r !== active) switchTo(r);
+  else updateTrayMenu();
+}
+
+// Shows another repository's plan. If that plan sealed a stone since we last
+// saw it, the stone plays the cut for it.
+function switchTo(r) {
+  if (!sources || r === active) { updateTrayMenu(); return; }
+  const file = cacheFile(REPOS_DIR, r);
+  const before = lastSeen.get(file);
+  active = r;
+  const state = openStore(file);
+  const sealed = findNewlySealed(before, state);
+  if (before && prefs.notifications) for (const m of findNewlyCompleted(before, state)) showCompletion(m, false, r);
+  if (before) recordProgress(before, state);
+  lastSeen.set(file, snapshot(state));
+  sendSource(true);
+  if (sealed.length) notifyRenderer('play-seal', sealed[sealed.length - 1].id);
+  notifyRenderer('stats-changed');
+  updateTrayMenu();
+}
+
+// Tells the page which repository it shows (for the label on the stone).
+// `reload` asks it to load the plan again without treating it as a change.
+function sendSource(reload) {
+  notifyRenderer('source', {
+    name: active ? shortName(active) : '',
+    full: active ? active.repo : '',
+    count: sources ? sources.repos.length : 0,
+    reload
+  });
 }
 
 function notifyRenderer(channel, data) {
@@ -450,6 +595,6 @@ ipcMain.on('quit', quit);
 app.on('window-all-closed', () => { });
 app.on('before-quit', () => {
   app.isQuitting = true;
-  if (poller) poller.stop();
-  fs.unwatchFile(DATA_FILE);
+  for (const p of pollers.values()) p.stop();
+  fs.unwatchFile(dataFile);
 });

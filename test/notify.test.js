@@ -1,7 +1,7 @@
 // Run with node --test: npm test
 const test = require('node:test');
 const assert = require('node:assert');
-const { findNewlyCompleted, completionMessage, progressSummary, MESSAGES } = require('../notify');
+const { findNewlyCompleted, findNewlySealed, completionMessage, progressSummary, MESSAGES } = require('../notify');
 
 function state(items, status = 'active') {
     return {
@@ -46,4 +46,11 @@ test('tray tooltip shows the current milestone and its progress', () => {
     assert.strictEqual(progressSummary(state([true, false, false, true])), 'Milestone Taşı · M0 %50');
     const s = state([true]); s.current = 2;
     assert.strictEqual(progressSummary(s), 'Milestone Taşı · hepsi mühürlendi');
+});
+test('a stone sealed while another repo was shown is found', () => {
+    const prev = { milestones: [{ id: 'M0', status: 'done' }, { id: 'M1', status: 'active' }, { id: 'M2', status: 'pending' }] };
+    const next = { milestones: [{ id: 'M0', status: 'done' }, { id: 'M1', status: 'done' }, { id: 'M2', status: 'active' }] };
+    assert.deepStrictEqual(findNewlySealed(prev, next).map(m => m.id), ['M1']);
+    assert.deepStrictEqual(findNewlySealed(null, next), []);
+    assert.deepStrictEqual(findNewlySealed(next, next), []);
 });

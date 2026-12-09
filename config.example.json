@@ -1,10 +1,9 @@
 {
     "source": "github",
-    "github": {
-        "repo": "owner/name",
-        "path": "milestones.json",
-        "branch": "main",
-        "intervalMinutes": 5,
-        "token": ""
-    }
+    "intervalMinutes": 5,
+    "token": "",
+    "repos": [
+        "owner/first-project",
+        "owner/second-project"
+    ]
 }

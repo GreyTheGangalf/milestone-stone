@@ -18,6 +18,15 @@ function findNewlyCompleted(prev, next) {
     return next.milestones.filter(m => isCompleted(m) && !before.has(m.id));
 }
 
+// Returns the milestones that are sealed (status "done") in `next` but were
+// not in `prev`. Used when the stone switches to another repository whose
+// plan was sealed meanwhile, so the cut still plays. No `prev`, nothing.
+function findNewlySealed(prev, next) {
+    if (!prev || !Array.isArray(prev.milestones) || !next || !Array.isArray(next.milestones)) return [];
+    const before = new Set(prev.milestones.filter(m => m && m.status === 'done').map(m => m.id));
+    return next.milestones.filter(m => m && m.status === 'done' && !before.has(m.id));
+}
+
 // The user-facing texts are Turkish, like the rest of the stone.
 const MESSAGES = [
     'Bir taş daha yerine oturdu. Yol artık biraz daha belli.',
@@ -46,4 +55,4 @@ function progressSummary(state) {
     return `${name} · ${m.id} %${pct}${m.status === 'paused' ? ' (duraklatıldı)' : ''}`;
 }
 
-module.exports = { isCompleted, findNewlyCompleted, completionMessage, progressSummary, MESSAGES };
+module.exports = { isCompleted, findNewlyCompleted, findNewlySealed, completionMessage, progressSummary, MESSAGES };

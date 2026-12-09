@@ -6,23 +6,66 @@
 const fs = require('fs');
 const { parse, atomicWrite } = require('./store');
 
-// Keeps the ticks made on this computer: an item that is done locally stays
-// done, even if the repository copy does not have it ticked yet.
-// Items are matched by milestone id and item text. Returns the merged state
-// and how many ticks were kept.
+// Keeps the progress made on this computer when a new copy comes from the
+// repository:
+// - Ticks: an item that is done locally stays done, even if the repository
+//   copy does not have it ticked yet. Items are matched by milestone id and text.
+// - Seals: a milestone sealed on the stone stays sealed (status, doneAt, retro,
+//   all items done), even if the repository copy still has it open. The stone
+//   then moves on as it did locally: the open milestone is the one that was
+//   open locally if it is still waiting in the repository copy, otherwise the
+//   first one still waiting.
+// Never undoes progress that came from the repository. Returns the merged
+// state and how many ticks and seals were kept.
 function keepLocalTicks(remote, local) {
     let kept = 0;
     if (!local || !Array.isArray(local.milestones)) return { state: remote, kept };
     const doneLocally = new Set();
+    const sealedLocally = new Map();
     for (const m of local.milestones) {
         for (const it of m.items || []) if (it && it.done) doneLocally.add(`${m.id}\u0000${it.text}`);
+        if (m && m.status === 'done') sealedLocally.set(m.id, m);
     }
     for (const m of remote.milestones) {
         for (const it of m.items) {
             if (!it.done && doneLocally.has(`${m.id}\u0000${it.text}`)) { it.done = true; it.touched = true; kept++; }
         }
     }
+
+    let sealed = 0;
+    for (const m of remote.milestones) {
+        const l = sealedLocally.get(m.id);
+        if (!l || m.status === 'done') continue;
+        m.status = 'done';
+        m.doneAt = l.doneAt || m.doneAt || new Date().toISOString();
+        if (l.retro) m.retro = l.retro;
+        if (l.lastProgress && (!m.lastProgress || l.lastProgress > m.lastProgress)) m.lastProgress = l.lastProgress;
+        for (const it of m.items) it.done = true;
+        sealed++;
+    }
+    if (sealed) {
+        moveOn(remote, local);
+        kept += sealed;
+    }
     return { state: remote, kept };
+}
+
+// After seals were merged, makes sure one milestone is open again (if any is
+// left) and `current` points at it, the way the stone did it locally.
+function moveOn(state, local) {
+    const ms = state.milestones;
+    let open = ms.findIndex(m => m.status === 'active' || m.status === 'paused');
+    if (open === -1) {
+        const localOpen = local.milestones.find(m => m && (m.status === 'active' || m.status === 'paused'));
+        let next = localOpen ? ms.findIndex(m => m.id === localOpen.id && m.status === 'pending') : -1;
+        if (next === -1) next = ms.findIndex(m => m.status === 'pending');
+        if (next !== -1) {
+            ms[next].status = localOpen && localOpen.id === ms[next].id ? localOpen.status : 'active';
+            ms[next].startedAt = ms[next].startedAt || (localOpen && localOpen.id === ms[next].id && localOpen.startedAt) || new Date().toISOString();
+            open = next;
+        }
+    }
+    state.current = open === -1 ? ms.length : open;
 }
 
 const DEFAULTS = { path: 'milestones.json', branch: 'main', intervalMinutes: 5, token: '' };
@@ -73,7 +116,8 @@ function describeHttpError(res, gh) {
 // - Touches the local file only when the remote file has changed since the last
 //   poll (or once at startup).
 // - Never removes a tick made on this computer: new milestones, items and texts
-//   come from the repository, ticks are merged (see keepLocalTicks).
+//   come from the repository, ticks and seals made on the stone are merged
+//   (see keepLocalTicks).
 // - Never writes content that does not match the schema.
 // - On network or HTTP errors the local file is left alone (the stone keeps the
 //   last valid state) and the next try is pushed back, up to 30 minutes.
@@ -139,7 +183,7 @@ function createGithubPoller({ config, dataFile, fetch = globalThis.fetch, log = 
         const { state, kept } = keepLocalTicks(remote, local);
         const merged = kept ? JSON.stringify(state, null, 2) : text;
         if (localText === merged) return 'unchanged';
-        if (kept) log(`[milestone-stone] kept ${kept} local tick(s) that the GitHub copy does not have yet`);
+        if (kept) log(`[milestone-stone] kept ${kept} local tick(s) or seal(s) that the GitHub copy does not have yet`);
         atomicWrite(dataFile, merged);
         onUpdate();
         return 'updated';
@@ -169,4 +213,4 @@ function createGithubPoller({ config, dataFile, fetch = globalThis.fetch, log = 
     };
 }
 
-module.exports = { loadConfig, createGithubPoller, contentsUrl, keepLocalTicks };
+module.exports = { loadConfig, createGithubPoller, contentsUrl, keepLocalTicks };

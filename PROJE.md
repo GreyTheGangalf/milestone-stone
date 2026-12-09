@@ -17,7 +17,8 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
   - `main.js`: şeffaf, çerçevesiz pencere; varsayılan yeri sağ alt köşe, sürüklenince yeri köşeye göre saklanır. Taşın dışında kalan alanda tıklamalar masaüstüne geçer.
   - `preload.js`: arayüz ile dosya sistemi arasındaki köprü.
   - `store.js`: dosyayı güvenle okuyup atomik yazan katman (bozuk JSON'da çökmez, yedek tutar). `npm test` ile denenir.
-  - `remote.js`: isteğe bağlı GitHub modu. `config.json` varsa dosyayı depodan çekip yerel dosyanın üstüne yazar; yerel dosya önbellek olarak kalır.
+  - `remote.js`: isteğe bağlı GitHub modu. Bir depodaki dosyayı çekip o deponun yerel kopyasına yazar (yerel tikleri koruyarak); yerel kopya önbellek olarak kalır.
+  - `sources.js`: `config.json`'daki izlenen depo listesi (v0.3 tek depo biçimi de geçerli), her deponun yerel kopyası (`repos\sahip__ad.json`), en son hareket eden depoyu bulma, eski `milestones.json`'u ilk deponun kopyasına taşıma.
   - `index.html`: taş tasarımı (SVG), büyüme ve dönme animasyonu, mantık.
   - `prefs.js`: bu bilgisayara özel pencere ayarları (`prefs.json`: boyut, konum, üstte tutma, bildirim, ses). `milestones.json`'dan ayrı, çünkü GitHub modunda o dosya depodan gelir.
   - `notify.js`: dışarıdan tamamlanan milestone'u bulur ve motive edici bildirim metnini seçer.
@@ -39,6 +40,8 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 - Mühürleme anı "Kesik": özgün bir samuray silüeti (geniş şapka, taşın kuşağıyla aynı kırmızıda atkı ve kuşak) taşı tek çapraz çekişle keser, yarılar ayrılır, kılıç kınına girince altın dikişle birleşir, taş ancak o zaman sıradakine geçer. Hiçbir oyun ya da filmdeki karakterin kopyası değil, öyle kalmalı.
 - Mühürleme sesi dosya değil, Web Audio ile üretiliyor (davul, çelik çınlaması, çatlama, kın tıkı, geniş akor ve çanlar); tepsiden kapatılabilir.
 - Taş her açılışta görünür; gizleme yalnızca o oturum için.
+- Birden fazla proje: her proje kendi deposunda kendi `milestones.json`'unu tutar; taş yalnızca `config.json`'daki depoları izler. "En son hareket eden" planın `updatedAt` alanıyla belirlenir (skill ve taş her yazışta ayarlar), ek GitHub isteği gerekmez. Tepsiden bir depo seçilirse taş orada kalır (`prefs.json` içinde `repo`). Tikler depo başına ayrı kopyada durur, birbirine karışmaz.
+- Depo etiketi taşın tepesinde küçük bir taş levha: taşla birlikte küçülmez ki her boyutta okunsun; plan açıkken ve kesik sırasında gizlenir.
 
 ## Durum
 
@@ -52,7 +55,9 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 
 **v0.5 (2026-11-26):** Sürükle-bırak ve konum saklama, açılışta köşeye yeniden yerleşme, taş her açılışta görünür, küçük boyutta plan %100 açılır, seri ve sayaç, güçlü mühürleme anı ve ses. Windows'ta denendi.
 
-**v0.6 (2026-12-09):** Mühürleme anı "Kesik": samuray taşı ikiye keser, yarılar altın dikişle birleşip sıradaki milestone'a geçer; destansı Web Audio sesi. Windows'ta henüz denenmedi.
+**v0.6 (2026-12-09):** Mühürleme anı "Kesik": samuray taşı ikiye keser, yarılar altın dikişle birleşip sıradaki milestone'a geçer; destansı Web Audio sesi.
+
+**v0.7 (2026-12-09):** Birden fazla proje: `config.json`'da izlenen depo listesi, her depo için ayrı yerel kopya, taş en son hareket eden projeyi gösterir, tepsiden Proje seçimi, taşın tepesinde depo etiketi, başka projede tamamlanan milestone için proje adlı bildirim, geçişte orada mühürlenen taş için kesik. Skill izlenen depoda bitirdiği maddeyi kendisi tikler. Windows'ta henüz denenmedi.
 
 ## Yol haritası (öncelik sırasıyla)
 
@@ -61,7 +66,7 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 3. ~~**Taşı sürükleyip konumlandırma**~~ (v0.5).
 4. ~~**Windows açılışında otomatik başlatma**~~, tepsi, boyut ve bildirim (v0.4) yapıldı.
 5. ~~**Mühürleme anı**~~, seri ve sayaç (v0.5) yapıldı; samuray kesiği ve yeni ses (v0.6).
-6. **Birden fazla proje**: izlenecek repolar config.json'da, her repoda kendi milestones.json, taş en son hareket gören repoyu gösterir, tepsiden geçiş.
+6. ~~**Birden fazla proje**~~ (v0.7).
 7. **Retro geçmişi**: mühürlenmiş taşların notlarını bir arada görmek.
 8. **Paketleme**: electron-builder ile tek bir `.exe` dosyası, böylece başkaları Node kurmadan kullanabilir.
 

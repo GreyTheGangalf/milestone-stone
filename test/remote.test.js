@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createStore } = require('../store');
-const { loadConfig, createGithubPoller, contentsUrl } = require('../remote');
+const { loadConfig, createGithubPoller, contentsUrl, keepLocalTicks } = require('../remote');
 
 const TEMPLATE = path.join(__dirname, '..', 'milestones.json');
 const CONFIG = { repo: 'me/notes', path: 'milestones.json', branch: 'main', intervalMinutes: 5, token: '' };
@@ -176,4 +176,65 @@ test('token is sent as a bearer header', async () => {
     const { poller, gh } = setup({ ...CONFIG, token: 'secret' });
     await poller.pollOnce();
     assert.strictEqual(gh.requests[0].headers.Authorization, 'Bearer secret');
+});
+// Seals made on the stone (v0.7): kept like ticks.
+function sealedLocally() {
+    const s = JSON.parse(remoteText('Local'));
+    const m0 = s.milestones[0];
+    m0.items.forEach(it => { it.done = true; });
+    Object.assign(m0, { status: 'done', doneAt: '2026-12-09T16:09:24.273Z', retro: 'went well' });
+    s.milestones[1].status = 'active'; s.milestones[1].startedAt = '2026-12-09T16:09:24.273Z';
+    s.current = 1;
+    return s;
+}
+
+test('a seal made on the stone survives a new copy from the repository', () => {
+    const remote = JSON.parse(remoteText('Remote'));   // M0 still active there
+    const { state, kept } = keepLocalTicks(remote, sealedLocally());
+    assert.ok(kept >= 1);
+    assert.strictEqual(state.milestones[0].status, 'done');
+    assert.strictEqual(state.milestones[0].doneAt, '2026-12-09T16:09:24.273Z');
+    assert.strictEqual(state.milestones[0].retro, 'went well');
+    assert.ok(state.milestones[0].items.every(it => it.done));
+    assert.strictEqual(state.milestones[1].status, 'active');
+    assert.strictEqual(state.milestones[1].startedAt, '2026-12-09T16:09:24.273Z');
+    assert.strictEqual(state.current, 1);
+    assert.strictEqual(state.milestones.filter(m => m.status === 'active' || m.status === 'paused').length, 1);
+});
+
+test('a seal from the repository is not undone, and its own open milestone is kept', () => {
+    const remote = JSON.parse(remoteText('Remote'));
+    remote.milestones[0].status = 'done'; remote.milestones[0].doneAt = '2026-12-10T00:00:00Z';
+    remote.milestones[1].status = 'paused'; remote.current = 1;
+    const { state } = keepLocalTicks(remote, sealedLocally());
+    assert.strictEqual(state.milestones[0].doneAt, '2026-12-10T00:00:00Z');
+    assert.strictEqual(state.milestones[1].status, 'paused');
+    assert.strictEqual(state.current, 1);
+});
+
+test('sealing the last milestone on the stone leaves nothing open', () => {
+    const remote = JSON.parse(remoteText('Remote'));
+    const local = JSON.parse(remoteText('Local'));
+    const last = remote.milestones.length - 1;
+    remote.milestones.slice(0, last).forEach(m => { m.status = 'done'; m.doneAt = '2026-12-01T00:00:00Z'; });
+    remote.milestones[last].status = 'active'; remote.current = last;
+    local.milestones = JSON.parse(JSON.stringify(remote.milestones));
+    local.milestones[last].status = 'done'; local.milestones[last].doneAt = '2026-12-09T00:00:00Z';
+    const { state } = keepLocalTicks(remote, local);
+    assert.strictEqual(state.milestones[last].status, 'done');
+    assert.strictEqual(state.current, remote.milestones.length);
+});
+
+test('a pull after a local seal keeps the seal in the file', async () => {
+    const { dataFile, store, poller, gh } = setup();
+    await poller.pollOnce();
+    store.write(sealedLocally());
+    gh.change('Remote 2', '"v2"');   // something else changed in the repository
+    assert.strictEqual(await poller.pollOnce(), 'updated');
+    store.checkExternalChange();
+    const s = store.read();
+    assert.strictEqual(s.project, 'Remote 2');
+    assert.strictEqual(s.milestones[0].status, 'done');
+    assert.strictEqual(s.current, 1);
+    assert.ok(fs.readFileSync(dataFile, 'utf8').includes('went well'));
 });
