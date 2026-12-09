@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Türkiye Halüsinasyon Haritası",
-  "updatedAt": null,
+  "updatedAt": "2026-12-09T16:10:00.000Z",
   "updatedBy": null,
   "settings": {
     "alwaysOnTop": true,
@@ -16,15 +16,15 @@
       "items": [
         {
           "text": "Repo iskeleti hazır",
-          "done": false
+          "done": true
         },
         {
           "text": "API anahtarları ve harcama limitleri ayarlı",
-          "done": false
+          "done": true
         },
         {
           "text": "Tek script 3 modele aynı soruyu sorup cevapları kaydediyor",
-          "done": false
+          "done": true
         }
       ],
       "startedAt": null,
