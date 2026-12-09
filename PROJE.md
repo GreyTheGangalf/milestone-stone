@@ -4,6 +4,12 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 
 İlk kullanım alanı: Türkiye Halüsinasyon Haritası projesinin M0–M7 milestone'ları. Uzun vadede başka kullanıcıların da kurabileceği bir "skill + widget" paketi olması hedefleniyor.
 
+# Milestone Taşı — Proje Özeti
+
+Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük bir taş. Amaç, milestone'larla ilerlemeyi hem hatırlatıcı hem de eğlenceli hale getirmek. Her milestone tamamlandığında kısa bir geriye bakış yapılır, ardından taş mühürlenir.
+
+İlk kullanım alanı: Türkiye Halüsinasyon Haritası projesinin M0–M7 milestone'ları. Uzun vadede başka kullanıcıların da kurabileceği bir "skill + widget" paketi olması hedefleniyor.
+
 ## Mimari
 
 - **`milestones.json`**: tek doğruluk kaynağı. Konumu `%USERPROFILE%\.milestone-stone\milestones.json`. GitHub modunda doğruluk kaynağı depodaki dosya, yereldeki önbellek.
@@ -30,7 +36,8 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 - Uygulama simgesi taşın kendisinin sadeleştirilmiş hali (aynı özgün tasarım), 16 px'te de okunacak şekilde.
 - Bildirim yalnızca dışarıdan gelen tamamlanmada gider; kullanıcı taşın üstündeyken zaten görüyor.
 - Seri suçluluk üretmemeli: kırılınca uyarı yok, yalnızca sessizce sıfırdan başlar. Bugün boşsa gün bitene kadar seri bozulmuş sayılmaz. Duraklatma ilkesiyle uyumlu.
-- Mühürleme sesi dosya değil, Web Audio ile üretilen kısa bir tok ses ve iki çan tonu; özgün ve tepsiden kapatılabilir.
+- Mühürleme anı "Kesik": özgün bir samuray silüeti (geniş şapka, taşın kuşağıyla aynı kırmızıda atkı ve kuşak) taşı tek çapraz çekişle keser, yarılar ayrılır, kılıç kınına girince altın dikişle birleşir, taş ancak o zaman sıradakine geçer. Hiçbir oyun ya da filmdeki karakterin kopyası değil, öyle kalmalı.
+- Mühürleme sesi dosya değil, Web Audio ile üretiliyor (davul, çelik çınlaması, çatlama, kın tıkı, geniş akor ve çanlar); tepsiden kapatılabilir.
 - Taş her açılışta görünür; gizleme yalnızca o oturum için.
 
 ## Durum
@@ -43,7 +50,9 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 
 **v0.4 (2026-11-24):** Tepsi simgesi ve menüsü (göster/gizle, boyut ön ayarları ve Ctrl + tekerlek, her zaman üstte, Windows açılınca başlat, bildirim, kapat), taş simgesi, tamamlanma bildirimi, tek örnek kilidi, özel depo için token adımları. Windows'ta denendi (2026-11-26).
 
-**v0.5 (2026-11-26):** Sürükle-bırak ve konum saklama, açılışta köşeye yeniden yerleşme, taş her açılışta görünür, küçük boyutta plan %100 açılır, seri ve sayaç, güçlü mühürleme anı ve ses. Windows'ta henüz denenmedi.
+**v0.5 (2026-11-26):** Sürükle-bırak ve konum saklama, açılışta köşeye yeniden yerleşme, taş her açılışta görünür, küçük boyutta plan %100 açılır, seri ve sayaç, güçlü mühürleme anı ve ses. Windows'ta denendi.
+
+**v0.6 (2026-12-09):** Mühürleme anı "Kesik": samuray taşı ikiye keser, yarılar altın dikişle birleşip sıradaki milestone'a geçer; destansı Web Audio sesi. Windows'ta henüz denenmedi.
 
 ## Yol haritası (öncelik sırasıyla)
 
@@ -51,11 +60,11 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 2. ~~**Skill v0**~~ (v0.2) ve ~~**GitHub'dan çekme**~~ (v0.3) yapıldı. İleride belki: taştaki tikleri de depoya yazmak (token'a yazma izni gerekir). Şimdilik taş depoya yazmaz, yerel tikler çekmede korunur.
 3. ~~**Taşı sürükleyip konumlandırma**~~ (v0.5).
 4. ~~**Windows açılışında otomatik başlatma**~~, tepsi, boyut ve bildirim (v0.4) yapıldı.
-5. ~~**Mühürleme anı**~~, seri ve sayaç (v0.5) yapıldı.
-6. **Birden fazla proje**: proje başına bir taş ya da yan yana dizilmiş taşlar.
+5. ~~**Mühürleme anı**~~, seri ve sayaç (v0.5) yapıldı; samuray kesiği ve yeni ses (v0.6).
+6. **Birden fazla proje**: izlenecek repolar config.json'da, her repoda kendi milestones.json, taş en son hareket gören repoyu gösterir, tepsiden geçiş.
 7. **Retro geçmişi**: mühürlenmiş taşların notlarını bir arada görmek.
 8. **Paketleme**: electron-builder ile tek bir `.exe` dosyası, böylece başkaları Node kurmadan kullanabilir.
 
 ## Claude Projesi için talimat önerisi
 
-> Bu proje Milestone Taşı: Windows için bir Electron masaüstü widget'ı ve ona bağlanacak bir Claude skill'i. Kod ve tasarım kararları PROJE.md dosyasında. Yanıtları Türkçe ver. Değişiklik önerirken çalışan tam dosyayı ver, yama parçaları değil. Taş tasarımı özgün kalmalı, hiçbir oyun ya da filmdeki bir nesneyi kopyalamamalı. Ana projem (Türkiye Halüsinasyon Haritası) öncelikli; bu projede bir oturumu küçük ve bitirilebilir tut.
+> Bu proje Milestone Taşı: Windows için bir Electron masaüstü widget'ı ve ona bağlanacak bir Claude skill'i. Kod ve tasarım kararları PROJE.md dosyasında. Yanıtları Türkçe ver. Değişiklik önerirken çalışan tam dosyayı ver, yama parçaları değil. Taş tasarımı özgün kalmalı, hiçbir oyun ya da filmdeki bir nesneyi kopyalamamalı. Ana projem (Türkiye Halüsinasyon Haritası) öncelikli; bu projede bir oturumu küçük ve bitirilebilir tut.```

@@ -50,6 +50,30 @@
   @keyframes ringflash { 0% { stroke-width: 4; } 25% { stroke-width: 9; stroke: #ffe2a8; } 100% { stroke-width: 4; } }
   @keyframes ember { 0% { fill: #24211e; } 20% { fill: #ffb54a; } 100% { fill: #24211e; } }
 
+  /* Kesik: mühürlenirken bir samuray taşı çapraz keser, iki yarı ayrılır,
+     kılıç kınına girince yarılar altın bir dikişle birleşir ve taş sıradakine geçer.
+     Yarılar taşın kendisinin (#stoneArt) iki kopyası, kesik çizgisinin iki yanından kırpılmış. */
+  .cut { display: none; }
+  .card.cutting .cut { display: inline; }
+  .card.cutting #whole { opacity: 0; }
+  .cut .half { transform-box: view-box; transform-origin: 154px 196px; }
+  .crack-light { stroke: #fff0c4; stroke-width: 26; opacity: 0; filter: blur(4px) drop-shadow(0 0 6px #ffb54a); }
+  .seam { stroke: #ffcf6a; stroke-width: 2.2; opacity: 0; filter: drop-shadow(0 0 3px #ffb54a); }
+  .slash { fill: none; stroke: #fffaf0; stroke-width: 7; stroke-linecap: round; opacity: 0; filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 12px #ffd690); }
+
+  /* Samuray katmanı: pencerenin tamamını kaplar, tıklamaları engellemez. */
+  .fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; display: none; }
+  .fx.on { display: block; }
+  .samurai { transform-origin: 0 0; fill: #17140f; }
+  .samurai .pose { display: none; }
+  .samurai[data-pose="ready"] .ready, .samurai[data-pose="strike"] .strike, .samurai[data-pose="rest"] .rest { display: inline; }
+  .samurai .saya { stroke: #17140f; stroke-width: 5; stroke-linecap: round; fill: none; }
+  .samurai .hilt { stroke: #17140f; stroke-width: 3.5; stroke-linecap: round; fill: none; }
+  .samurai .cloth { fill: #b02b20; }
+  .samurai .hat { fill: #221d16; }
+  .samurai .blade { stroke: #eef1f3; stroke-width: 2.6; stroke-linecap: round; fill: none; filter: drop-shadow(0 0 2px #fff); }
+  .dash-trail { fill: rgba(23,20,15,.55); opacity: 0; }
+
   /* Arka yüz: taşa oyulmuş plan */
   .carved {
     position: absolute; left: 66px; right: 62px; top: 92px; bottom: 34px;
@@ -103,7 +127,7 @@
 
     <!-- ÖN YÜZ -->
     <div class="face front">
-      <svg viewBox="0 0 300 450" aria-label="Milestone taşı">
+      <svg viewBox="0 0 300 450" aria-label="Milestone taşı" id="frontSvg">
         <defs>
           <linearGradient id="stoneFill" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stop-color="#a39d94"/>
@@ -135,6 +159,7 @@
         </defs>
 
         <ellipse cx="156" cy="444" rx="118" ry="9" fill="rgba(0,0,0,.35)"/>
+        <g id="whole"><g id="stoneArt">
         <use href="#stonePath" fill="url(#stoneFill)"/>
         <g clip-path="url(#stoneClip)">
           <rect width="300" height="450" filter="url(#blotch)"/>
@@ -175,6 +200,18 @@
           <text id="numShade" x="154" y="219" text-anchor="middle" font-family="Palatino Linotype, Palatino, Georgia, serif" font-size="64" font-weight="bold" fill="rgba(255,255,255,.22)">0</text>
           <text id="num" x="154" y="217" text-anchor="middle" font-family="Palatino Linotype, Palatino, Georgia, serif" font-size="64" font-weight="bold" fill="#24211e">0</text>
         </g>
+        </g></g>
+
+        <!-- Kesik: çizgi (154,196) noktasından geçiyor, eğimi -0.75 (sol alttan sağ üste) -->
+        <g class="cut">
+          <clipPath id="cutA"><polygon points="-40,-40 340,-40 340,56.5 -40,341.5"/></clipPath>
+          <clipPath id="cutB"><polygon points="-40,341.5 340,56.5 340,490 -40,490"/></clipPath>
+          <path class="crack-light" id="crackLight" d="M-40 341.5 L340 56.5" clip-path="url(#stoneClip)"/>
+          <g class="half" id="halfA" clip-path="url(#cutA)"><use href="#stoneArt"/></g>
+          <g class="half" id="halfB" clip-path="url(#cutB)"><use href="#stoneArt"/></g>
+        </g>
+        <path class="seam" id="seam" d="M-40 341.5 L340 56.5" clip-path="url(#stoneClip)"/>
+        <path class="slash" id="slash" d="M-14 322 Q140 196 322 66"/>
       </svg>
     </div>
 
@@ -216,6 +253,50 @@
   </div>
 </div>
 
+<!-- Samuray: kesik anında taşın solunda görünür. Birimler 120 x 160, ayaklar y=160. -->
+<svg class="fx" id="fx" aria-hidden="true">
+  <polygon class="dash-trail" id="dashTrail" points="0,0 0,0 0,0"/>
+  <g class="samurai" id="samurai" data-pose="ready">
+  <g class="pose ready">
+    <path class="cloth" d="M50 50 C38 46 30 52 20 47 C14 44 9 46 4 50 C10 42 18 40 26 42 C34 44 42 40 52 44 Z"/>
+    <path d="M46 52 C52 48 66 47 74 52 L84 70 C86 80 82 90 78 96 L44 98 C42 86 40 66 46 52 Z"/>
+    <path d="M70 56 C78 62 84 72 88 82 L83 85 C78 76 72 68 64 62 Z"/>
+    <path class="cloth" d="M43 88 L80 86 L80 96 L43 98 Z"/>
+    <path d="M43 96 L81 94 C90 112 98 136 106 156 L106 160 L82 160 L80 154 C76 140 70 126 64 116 C56 128 44 144 36 156 L36 160 L8 160 L10 155 C22 140 34 120 43 96 Z"/>
+    <path class="saya" d="M72 91 L10 112"/>
+    <path d="M76 90 L94 79" class="hilt"/>
+    <circle cx="88" cy="83" r="4.5"/>
+    <ellipse cx="62" cy="45" rx="9" ry="8"/>
+    <path class="hat" d="M22 40 Q44 30 60 17 Q76 30 100 40 Q60 47 22 40 Z"/>
+  </g>
+  <g class="pose strike">
+    <path class="cloth" d="M60 60 C46 52 34 58 20 50 C12 46 4 48 -4 52 C4 42 14 40 24 43 C36 46 46 44 62 52 Z"/>
+    <path d="M56 62 C64 56 78 56 86 62 L94 78 C94 88 90 96 86 100 L52 102 C50 90 50 74 56 62 Z"/>
+    <path d="M82 64 C92 60 100 56 110 50 L113 55 C104 62 94 68 86 72 Z"/>
+    <path class="cloth" d="M51 92 L88 90 L88 100 L51 102 Z"/>
+    <path d="M51 100 L89 98 C100 112 110 132 120 154 L120 160 L96 160 L94 155 C88 142 82 130 74 120 C60 132 40 146 22 154 L-4 160 L-6 155 C14 146 36 126 51 100 Z"/>
+    <path class="saya" d="M58 96 L4 104"/>
+    <path d="M104 58 L114 49" class="hilt"/>
+    <circle cx="111" cy="52" r="4.5"/>
+    <path class="blade" d="M114 49 Q142 30 170 2"/>
+    <ellipse cx="72" cy="56" rx="9" ry="8"/>
+    <path class="hat" d="M32 54 Q52 42 70 30 Q86 42 108 50 Q70 58 32 54 Z"/>
+  </g>
+  <g class="pose rest">
+    <path class="cloth" d="M52 42 C42 44 34 52 28 62 C24 70 22 78 22 86 C18 76 20 64 26 54 C32 46 40 40 52 38 Z"/>
+    <path d="M48 44 C54 40 66 40 72 44 L78 64 C80 76 78 86 76 92 L46 94 C44 80 44 58 48 44 Z"/>
+    <path d="M70 48 C74 58 76 70 76 82 L71 83 C70 72 68 62 64 54 Z"/>
+    <path class="cloth" d="M45 84 L77 82 L77 92 L45 94 Z"/>
+    <path d="M45 92 L78 90 C82 110 86 134 90 156 L90 160 L70 160 L68 156 C66 140 64 124 62 112 C58 126 54 142 52 156 L52 160 L32 160 L32 156 C36 134 40 112 45 92 Z"/>
+    <path class="saya" d="M68 88 L18 108"/>
+    <path d="M72 86 L86 78" class="hilt"/>
+    <circle cx="74" cy="84" r="4.5"/>
+    <ellipse cx="60" cy="36" rx="9" ry="8"/>
+    <path class="hat" d="M20 32 Q42 22 58 9 Q74 22 98 32 Q58 39 20 32 Z"/>
+  </g>
+  </g>
+</svg>
+
 <script>
 const api = window.stoneAPI || null;
 if (!api) document.body.classList.add('preview');
@@ -250,10 +331,13 @@ function daysSince(iso) {
 }
 function curMs() { return state.milestones[state.current]; }
 
+function labelOf(m) { return m ? String(m.id).replace(/^M/i, '') : '✓'; }
+
 function renderFront() {
+  if (cutting) return;   // the cut shows the sealed stone until the halves rejoin
   const all = state.current >= state.milestones.length;
   const m = all ? null : curMs();
-  const label = all ? '✓' : String(m.id).replace(/^M/i, '');
+  const label = labelOf(m);
   $('num').textContent = label; $('numShade').textContent = label;
   const prog = m ? m.items.filter(i => i.done).length / m.items.length : 1;
   $('ring').setAttribute('stroke-dasharray', `${(prog * 283).toFixed(1)} 283`);
@@ -320,6 +404,7 @@ $('pause').onclick = () => {
 
 $('seal').onclick = () => {
   const m = state.milestones[view];
+  const sealedLabel = labelOf(m);
   m.status = 'done'; m.doneAt = new Date().toISOString(); m.retro = $('retro').value.trim();
   $('retro').value = '';
   const nextIdx = state.milestones.findIndex(x => x.status === 'pending' || x.status === 'active' || x.status === 'paused');
@@ -330,39 +415,251 @@ $('seal').onclick = () => {
   }
   save();
   closeCard();
-  setTimeout(() => { render(); playSeal(); }, 700);
+  setTimeout(() => { renderBack(); playSeal(sealedLabel); }, 700);
 };
 
-// --- Mühürleme anı ---
-function playSeal() {
-  card.classList.remove('sealing');
-  void card.offsetWidth;            // animasyonu baştan başlat
-  card.classList.add('sealing');
-  setTimeout(() => card.classList.remove('sealing'), 2300);
-  if (sound) sealSound();
+// --- Mühürleme anı: Kesik ---
+// A samurai appears beside the stone, flashes in with one diagonal draw-cut,
+// the halves slide apart along the cut, the blade goes back into its scabbard,
+// the halves slam back together with a gold seam, and only then does the stone
+// show the next milestone (with the glow, waves and sparks of v0.5).
+// Times in seconds from the start; the sound is scheduled on the same clock.
+const SEAL_T = { dash: 0.75, split: 1.2, sheath: 1.95, join: 2.05, advance: 2.25, leave: 3.1, end: 4.0 };
+
+let cutting = false;   // true while the sealed stone is shown cut in two
+let sealTimers = [];
+const fx = $('fx'), samurai = $('samurai'), frontSvg = $('frontSvg');
+
+function later(sec, fn) { sealTimers.push(setTimeout(fn, sec * 1000)); }
+
+function resetSeal() {
+  sealTimers.forEach(clearTimeout); sealTimers = [];
+  [samurai, $('dashTrail'), $('halfA'), $('halfB'), $('crackLight'), $('seam'), $('slash'), frontSvg]
+    .forEach(el => el.getAnimations().forEach(a => a.cancel()));
+  fx.classList.remove('on');
+  card.classList.remove('cutting', 'sealing');
+  cutting = false;
 }
 
-// Ses dosyası yok: taşın yere oturması (alçak bir tok ses) ve ardından iki yumuşak çan tonu, Web Audio ile üretiliyor.
-let audio = null;
+// Where the samurai stands, in page pixels, from where the closed stone is now.
+function samuraiSpots() {
+  const r = frontSvg.getBoundingClientRect();
+  const s = (r.height * 0.85) / 160;                 // figure is 160 units tall
+  const top = r.bottom - r.height * 0.015 - 160 * s;   // feet on the stone's ground line
+  const stoneLeft = r.left + r.width * 0.12;           // the stone's left edge inside its 300 x 450 box
+  const readyX = stoneLeft - r.width * 0.7 - 104 * s;  // a few steps away, facing the stone
+  const strikeX = stoneLeft + r.width * 0.04 - 120 * s; // front foot at the stone after the cut
+  const tf = x => `translate(${x.toFixed(1)}px, ${top.toFixed(1)}px) scale(${s.toFixed(4)})`;
+  return { s, top, readyX, strikeX, ready: tf(readyX), strike: tf(strikeX) };
+}
+
+function playSeal(sealedLabel) {
+  if (card.classList.contains('open')) {       // the cut happens on the closed stone
+    closeCard();
+    setTimeout(() => playSeal(sealedLabel), 700);
+    return;
+  }
+  resetSeal();
+  cutting = true;
+
+  // Show the stone that is being sealed, with a full ring, until the halves rejoin.
+  const label = sealedLabel || $('num').textContent;
+  $('num').textContent = label; $('numShade').textContent = label;
+  $('ring').setAttribute('stroke-dasharray', '283 283'); $('ring').style.opacity = '';
+  card.classList.remove('paused', 'stale');
+
+  if (sound) sealSound();
+
+  const p = samuraiSpots();
+  samurai.dataset.pose = 'ready';
+  samurai.style.transform = p.ready;
+  fx.classList.add('on');
+  // 1. The samurai gathers out of ink, hand on the hilt.
+  samurai.animate([
+    { opacity: 0, filter: 'blur(4px)', transform: p.ready + ' translateY(6px)' },
+    { opacity: 1, filter: 'blur(0px)', transform: p.ready }
+  ], { duration: 450, easing: 'ease-out' });
+
+  // 2. The draw: one flash across, the blade's arc over the stone, a white streak.
+  later(SEAL_T.dash, () => {
+    samurai.dataset.pose = 'strike';
+    samurai.style.transform = p.strike;
+    const y = p.top + 88 * p.s, w = 16 * p.s;
+    const x1 = p.readyX + 100 * p.s, x2 = p.strikeX + 60 * p.s;
+    $('dashTrail').setAttribute('points', `${x1},${y} ${x2},${y - w} ${x2},${y + w}`);
+    $('dashTrail').animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+    card.classList.add('cutting');
+    const slash = $('slash'), len = slash.getTotalLength();
+    slash.animate([
+      { opacity: 1, strokeDasharray: `0 ${len}`, strokeWidth: 9 },
+      { opacity: 1, strokeDasharray: `${len} 0`, strokeWidth: 7, offset: 0.25 },
+      { opacity: 0, strokeDasharray: `${len} 0`, strokeWidth: 1 }
+    ], { duration: 420, easing: 'ease-out' });
+    $('seam').animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { opacity: 0.7 }],
+      { duration: SEAL_T.split - SEAL_T.dash, fill: 'forwards' });
+    frontSvg.animate([
+      { transform: 'translateX(0)' }, { transform: 'translateX(3px)' },
+      { transform: 'translateX(-2px)' }, { transform: 'translateX(0)' }
+    ], { duration: 180 });
+  });
+
+  // 3. A held breath, then the halves slide apart along the cut; light from inside.
+  later(SEAL_T.split, () => {
+    const apart = { duration: (SEAL_T.sheath - SEAL_T.split) * 1000, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' };
+    $('halfA').animate([{ transform: 'none' }, { transform: 'translate(-30px, -6px) rotate(-4deg)', offset: 0.35 }, { transform: 'translate(-32px, -7px) rotate(-4.4deg)' }], apart);
+    $('halfB').animate([{ transform: 'none' }, { transform: 'translate(9px, 12px) rotate(2deg)', offset: 0.35 }, { transform: 'translate(10px, 13px) rotate(2.2deg)' }], apart);
+    $('crackLight').animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.85 }], apart);
+    $('seam').getAnimations().forEach(a => a.cancel());
+  });
+
+  // 4. The blade returns to its scabbard.
+  later(SEAL_T.sheath, () => { samurai.dataset.pose = 'rest'; });
+
+  // 5. The halves slam back together; a gold seam marks the stone as finished.
+  later(SEAL_T.join, () => {
+    const back = { duration: 160, easing: 'cubic-bezier(.6,0,.9,.4)', fill: 'forwards' };
+    $('halfA').animate([{ transform: 'translate(-32px, -7px) rotate(-4.4deg)' }, { transform: 'none' }], back);
+    $('halfB').animate([{ transform: 'translate(10px, 13px) rotate(2.2deg)' }, { transform: 'none' }], back);
+    $('crackLight').animate([{ opacity: 0.85 }, { opacity: 0 }], back);
+  });
+
+  // 6. The stone moves on: next number, glow, waves, sparks, and the seam fades.
+  later(SEAL_T.advance, () => {
+    card.classList.remove('cutting');
+    cutting = false;
+    renderFront();
+    void card.offsetWidth;
+    card.classList.add('sealing');
+    $('seam').animate([{ opacity: 1, strokeWidth: 4 }, { opacity: 0.9, strokeWidth: 2.2, offset: 0.3 }, { opacity: 0 }],
+      { duration: 2200, easing: 'ease-in' });
+  });
+
+  // 7. The samurai bows out into ink.
+  later(SEAL_T.leave, () => {
+    samurai.animate([
+      { opacity: 1, filter: 'blur(0px)', transform: p.strike },
+      { opacity: 0, filter: 'blur(5px)', transform: p.strike + ' translateY(-8px)' }
+    ], { duration: 850, easing: 'ease-in', fill: 'forwards' });
+  });
+  later(SEAL_T.end, () => { fx.classList.remove('on'); card.classList.remove('sealing'); samurai.getAnimations().forEach(a => a.cancel()); });
+}
+
+// --- Sound: generated with Web Audio, no audio files ---
+// A drum and a low breath as the samurai gathers, a whoosh and ringing steel
+// on the draw, a crack and rumble as the stone parts, a scabbard click, then
+// two drum hits under a wide brass-like chord and three bells as it rejoins.
+let audio = null, bus = null;
+
+function soundBus() {
+  audio = audio || new AudioContext();
+  if (audio.state === 'suspended') audio.resume();
+  if (bus) return bus;
+  const comp = audio.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4;
+  comp.connect(audio.destination);
+  const out = audio.createGain(); out.gain.value = 0.5; out.connect(comp);
+  // Reverb from decaying noise: gives the hits a large, open space.
+  const rate = audio.sampleRate, len = Math.floor(rate * 2.8);
+  const ir = audio.createBuffer(2, len, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+  }
+  const verb = audio.createConvolver(); verb.buffer = ir;
+  const wet = audio.createGain(); wet.gain.value = 0.35;
+  verb.connect(wet).connect(out);
+  const noise = audio.createBuffer(1, rate * 2, rate);
+  const nd = noise.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  bus = { out, verb, noise };
+  return bus;
+}
+
+// Send a node to the dry output and to the reverb.
+function route(node, wet) {
+  node.connect(bus.out);
+  if (wet > 0) { const g = audio.createGain(); g.gain.value = wet; node.connect(g).connect(bus.verb); }
+}
+
+function envelope(param, t, peak, attack, decay) {
+  param.setValueAtTime(0.0001, t);
+  param.exponentialRampToValueAtTime(peak, t + attack);
+  param.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+}
+
+function tone(type, freq, t, peak, attack, decay, { to = null, wet = 0.3 } = {}) {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + attack + decay * 0.6);
+  envelope(g.gain, t, peak, attack, decay);
+  o.connect(g); route(g, wet);
+  o.start(t); o.stop(t + attack + decay + 0.05);
+}
+
+function hiss(t, peak, attack, decay, type, f1, f2, q, wet) {
+  const src = audio.createBufferSource(); src.buffer = bus.noise; src.loop = true;
+  const f = audio.createBiquadFilter(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f1, t);
+  f.frequency.exponentialRampToValueAtTime(f2, t + attack + decay);
+  const g = audio.createGain(); envelope(g.gain, t, peak, attack, decay);
+  src.connect(f).connect(g); route(g, wet);
+  src.start(t); src.stop(t + attack + decay + 0.05);
+}
+
+function drum(t, p) {
+  tone('sine', 95, t, p, 0.005, 0.9, { to: 46, wet: 0.35 });
+  tone('triangle', 190, t, p * 0.15, 0.003, 0.15, { to: 90, wet: 0.1 });
+  hiss(t, p * 0.5, 0.002, 0.12, 'lowpass', 700, 200, 0.7, 0.2);
+}
+
+function chord(t) {
+  const f = audio.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.9;
+  f.frequency.setValueAtTime(220, t);
+  f.frequency.exponentialRampToValueAtTime(2600, t + 0.35);
+  f.frequency.exponentialRampToValueAtTime(700, t + 2.6);
+  const g = audio.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.5, t + 0.08);
+  g.gain.setValueAtTime(0.5, t + 0.9);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 3.0);
+  f.connect(g); route(g, 0.5);
+  // D major, wide: D2 A2 D3 F#3 A3 D4, each as two slightly detuned saws.
+  [73.42, 110, 146.83, 185.0, 220, 293.66].forEach((freq, i) => {
+    [-7, 7].forEach(cents => {
+      const o = audio.createOscillator(), v = audio.createGain();
+      o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = cents;
+      v.gain.value = i < 2 ? 0.08 : 0.055;
+      o.connect(v).connect(f); o.start(t); o.stop(t + 3.1);
+    });
+  });
+}
+
 function sealSound() {
   try {
-    audio = audio || new AudioContext();
-    if (audio.state === 'suspended') audio.resume();
-    const t = audio.currentTime + 0.03;
-    const out = audio.createGain(); out.gain.value = 0.3; out.connect(audio.destination);
-
-    const thud = audio.createOscillator(), tg = audio.createGain();
-    thud.type = 'sine';
-    thud.frequency.setValueAtTime(115, t); thud.frequency.exponentialRampToValueAtTime(42, t + 0.32);
-    tg.gain.setValueAtTime(0.0001, t); tg.gain.exponentialRampToValueAtTime(0.9, t + 0.01); tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-    thud.connect(tg).connect(out); thud.start(t); thud.stop(t + 0.5);
-
-    [[523.25, 0.16], [783.99, 0.30]].forEach(([f, d]) => {
-      const bell = audio.createOscillator(), bg = audio.createGain();
-      bell.type = 'triangle'; bell.frequency.value = f;
-      bg.gain.setValueAtTime(0.0001, t + d); bg.gain.exponentialRampToValueAtTime(0.22, t + d + 0.02); bg.gain.exponentialRampToValueAtTime(0.0001, t + d + 1.5);
-      bell.connect(bg).connect(out); bell.start(t + d); bell.stop(t + d + 1.6);
-    });
+    soundBus();
+    const t = audio.currentTime + 0.04, T = SEAL_T;
+    // 1. Gathering: a drum, then a low breath rising toward the draw.
+    drum(t, 0.7);
+    hiss(t + 0.05, 0.14, T.dash - 0.12, 0.06, 'lowpass', 180, 900, 0.8, 0.3);
+    // 2. The draw: a whoosh, the edge, and steel ringing (inharmonic partials).
+    hiss(t + T.dash - 0.06, 0.5, 0.05, 0.22, 'bandpass', 700, 5000, 1.2, 0.3);
+    hiss(t + T.dash, 0.25, 0.001, 0.04, 'highpass', 4000, 4000, 0.7, 0.2);
+    [[1780, 0.2, 1.6], [2610, 0.14, 1.3], [3790, 0.1, 1.0], [5180, 0.07, 0.8], [7020, 0.05, 0.6]]
+      .forEach(([f, p, d]) => tone('sine', f, t + T.dash, p, 0.003, d, { to: f * 0.985, wet: 0.5 }));
+    // 3. The stone parts: a crack and a ground rumble.
+    hiss(t + T.split, 0.45, 0.002, 0.09, 'highpass', 1800, 900, 0.7, 0.3);
+    hiss(t + T.split + 0.03, 0.35, 0.01, 0.6, 'lowpass', 260, 90, 0.8, 0.3);
+    tone('sine', 58, t + T.split, 0.4, 0.01, 0.7, { to: 40, wet: 0.3 });
+    // 4. The scabbard click.
+    tone('sine', 3300, t + T.sheath, 0.12, 0.002, 0.12, { wet: 0.4 });
+    tone('sine', 4950, t + T.sheath + 0.012, 0.08, 0.002, 0.09, { wet: 0.4 });
+    hiss(t + T.sheath, 0.15, 0.001, 0.02, 'highpass', 3500, 3500, 0.7, 0.2);
+    // 5. Rejoined: two drum hits under a wide chord, then three bells as it moves on.
+    drum(t + T.join, 1); drum(t + T.join + 0.2, 0.75);
+    chord(t + T.join + 0.02);
+    [[587.33, 0], [880, 0.14], [1174.66, 0.28]].forEach(([f, d]) =>
+      tone('triangle', f, t + T.advance + d, 0.16, 0.01, 2.2, { wet: 0.6 }));
   } catch (e) { console.warn('[milestone-stone] sound failed', e); }
 }
 
@@ -443,7 +740,7 @@ if (api) {
     const before = state && state.milestones[state.current];
     state = await load(); render();
     const after = before && state.milestones.find(m => m.id === before.id);
-    if (after && before.status !== 'done' && after.status === 'done') playSeal();
+    if (after && before.status !== 'done' && after.status === 'done') playSeal(labelOf(before));
   });
   api.onStatsChanged(() => { if (card.classList.contains('open')) renderStats(); });
   api.onView(v => {
@@ -462,4 +759,6 @@ if (api) {
 })();
 </script>
 </body>
-</html>
+</html>```
+
+
