@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Türkiye Halüsinasyon Haritası",
-  "updatedAt": "2026-12-09T16:20:00.000Z",
+  "updatedAt": "2026-12-09T16:25:00.000Z",
   "updatedBy": null,
   "settings": {
     "alwaysOnTop": true,
@@ -26,7 +26,7 @@
           "text": "Tek script 3 modele aynı soruyu sorup cevapları kaydediyor",
           "done": true
         },
-        { "text": "Bildirim testi", "done": false }
+        { "text": "Bildirim testi", "done": true }
       ],
       "startedAt": null,
       "lastProgress": null,
