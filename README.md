@@ -1,4 +1,4 @@
-# Milestone Taşı (v0.5)
+# Milestone Taşı (v0.6)
 
 Masaüstünün sağ alt köşesinde duran küçük bir taş. Ortasındaki yuvarlakta aktif milestone'un numarası yazar.
 
@@ -13,6 +13,8 @@ npm start
 ```
 
 
+
+
 ## Kullanım
 
 - **Taşa tıkla:** taş büyür, arkası döner ve milestone planı görünür. Plan taş ne kadar küçük olursa olsun en az %100 boyutta açılır, yazılar okunur kalır.
@@ -20,7 +22,7 @@ npm start
 - **+ / −:** maddeyi tamamlandı ya da tamamlanmadı olarak işaretler. Yuvarlağın etrafındaki halka ilerledikçe dolar.
 - **‹ ›:** diğer taşlara bakmanı sağlar.
 - **Duraklat / Devam et:** taşı duraklatır. Duraklatılan taş grileşir.
-- Bütün maddeler + olunca **geriye bakış** kutusu ve **Mühürle** düğmesi çıkar. Mühürleme anında taş yere oturur gibi sarsılır, yuvarlak parlar, halkadan ışık dalgaları ve kıvılcımlar çıkar, kısa bir ses çalar. Sonra sıradaki milestone açılır. Skill ya da GitHub taşı mühürlerse de aynısı olur.
+- Bütün maddeler + olunca **geriye bakış** kutusu ve **Mühürle** düğmesi çıkar. Mühürleme anında taşın yanında bir samuray belirir, tek bir çapraz çekişle taşı ikiye keser, yarılar kesik boyunca ayrılır; kılıç kınına girince yarılar altın bir dikişle birleşir ve taş sıradaki milestone'a geçer (parlama, ışık dalgaları, kıvılcımlar). Davul, çelik çınlaması, taş çatlaması, kın tıkı ve geniş bir akorla biten ses Web Audio ile üretilir. Skill ya da GitHub taşı mühürlerse de aynısı olur.
 - Planın altındaki satır ilerlemeni sayar: kaç gün üst üste ilerlediğin (en az bir maddeyi tamamladığın günler), toplam kaç iş tamamladığın ve kaç taş mühürlediğin. Bugün henüz ilerleme olmaması seriyi bozmaz; gün bitene kadar dünkü seri sayılır.
 - Aktif taşta 5 gün boyunca ilerleme olmazsa halka yavaşça nabız gibi atmaya başlar.
 - **↺:** taşı geri çevirir. **taşı gizle:** taşı ekrandan kaldırır, uygulama tepside çalışmaya devam eder. Uygulama bir sonraki açılışta taşı yine gösterir.
@@ -64,6 +66,7 @@ Pencereyle ilgili ayarlar (boyut, üstte tutma) tepsi menüsünde.
 Claude bulut projelerinde senin diskine yazamaz. Bu durumda `milestones.json` bir GitHub deposunda durur, Claude onu commit'le günceller, taş da birkaç dakikada bir depodan çeker.
 
 1. `config.example.json` dosyasını `%USERPROFILE%\.milestone-stone\config.json` olarak kopyala:
+
 
 ```
 xcopy /E /I skills\milestone-stone %USERPROFILE%\.claude\skills\milestone-stone
