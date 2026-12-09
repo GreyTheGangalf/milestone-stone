@@ -6,6 +6,8 @@
 //   node stone.js cat               print the file as is
 //   node stone.js apply <new.json>  validate new.json, set updatedAt/updatedBy
 //                                   and write it atomically to the state file
+//   node stone.js repos             list the GitHub repositories the stone watches
+//                                   (from config.json; "local mode" if none)
 //
 // Set MILESTONE_STONE_FILE to use a different file.
 const fs = require('fs');
@@ -14,6 +16,7 @@ const path = require('path');
 
 const FILE = process.env.MILESTONE_STONE_FILE
     || path.join(os.homedir(), '.milestone-stone', 'milestones.json');
+const CONFIG = path.join(os.homedir(), '.milestone-stone', 'config.json');
 const STATUSES = ['pending', 'active', 'paused', 'done'];
 
 function fail(msg) { console.error('ERROR: ' + msg); process.exit(1); }
@@ -61,6 +64,22 @@ function atomicWrite(file, text) {
     try { fs.unlinkSync(tmp); } catch { }
 }
 
+// The repositories in config.json, as "owner/name  branch  path" lines.
+// Accepts the v0.3 shape ("github": {...}) and the v0.7 shape ("repos": [...]).
+function repos() {
+    let cfg;
+    try { cfg = JSON.parse(fs.readFileSync(CONFIG, 'utf8').replace(/^\uFEFF/, '')); }
+    catch { return `local mode (no readable ${CONFIG})`; }
+    if (!cfg || cfg.source !== 'github') return 'local mode (config.json "source" is not "github")';
+    const base = { ...(cfg.github || {}), ...cfg };
+    const list = Array.isArray(cfg.repos) ? cfg.repos : cfg.github && cfg.github.repo ? [cfg.github.repo] : [];
+    if (!list.length) return 'GitHub mode, but no repositories are listed';
+    return list.map(e => {
+        const r = typeof e === 'string' ? { repo: e } : e || {};
+        return `${r.repo}  branch: ${r.branch || base.branch || 'main'}  path: ${r.path || base.path || 'milestones.json'}`;
+    }).join('\n');
+}
+
 function summary(s) {
     const lines = [`Project: ${s.project || '(untitled)'}   file: ${FILE}`];
     s.milestones.forEach((m, i) => {
@@ -89,6 +108,8 @@ else if (cmd === 'show') {
     s.updatedBy = 'skill';
     atomicWrite(FILE, JSON.stringify(s, null, 2) + '\n');
     console.log('Written.\n' + summary(s));
+} else if (cmd === 'repos') {
+    console.log(repos());
 } else {
-    fail('commands: path | show | cat | apply <new.json>');
+    fail('commands: path | show | cat | apply <new.json> | repos');
 }

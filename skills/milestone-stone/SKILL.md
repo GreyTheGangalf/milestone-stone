@@ -1,6 +1,6 @@
 ---
 name: milestone-stone
-description: Reads and updates the milestones.json file of the Milestone Stone desktop widget, on the local disk or in a GitHub repository (cloud mode, updated by commit). Use when the user says things like "M3 is done" / "M3 bitti", marks a checklist item as done, pauses or resumes a milestone, asks where their milestones stand, or wants a milestone plan extracted from PROJE.md or the conversation and loaded onto the stone.
+description: Reads and updates the milestones.json file of the Milestone Stone desktop widget, on the local disk or in the GitHub repositories the stone watches (GitHub mode, updated by commit; each watched repo has its own milestones.json). Use when the user finishes work that completes a milestone item in a watched repo, when the user says things like "M3 is done" / "M3 bitti", marks a checklist item as done, pauses or resumes a milestone, asks where their milestones stand, or wants a milestone plan extracted from PROJE.md or the conversation and loaded onto the stone.
 ---
 
 # Milestone Stone
@@ -8,7 +8,7 @@ description: Reads and updates the milestones.json file of the Milestone Stone d
 A small stone sits on the user's desktop and shows the active milestone. Its single source of truth is a JSON file. This skill reads that file and writes it following the rules below. The widget notices the change within about a second and refreshes the stone by itself.
 
 - File: `%USERPROFILE%\.milestone-stone\milestones.json` (macOS/Linux: `~/.milestone-stone/milestones.json`). To be sure: `node <skill dir>/scripts/stone.js path`
-- If you cannot reach the user's disk (claude.ai cloud project, Claude Code on the web), the file lives in a GitHub repository instead: see **Cloud mode** below.
+- If the stone is in GitHub mode, or you cannot reach the user's disk (claude.ai cloud project, Claude Code on the web), the plan lives in GitHub repositories instead: see **GitHub mode** below. `node scripts/stone.js repos` lists the watched repositories when you are on the user's computer.
 - Schema: summary below. Full version in the repo's `SCHEMA.md` and `milestones.schema.json`.
 - Talk to the user in their language (Turkish for this user). Keep the JSON's own text (titles, items, retro) in the language the user writes them in.
 
@@ -21,20 +21,31 @@ A small stone sits on the user's desktop and shows the active milestone. Its sin
 
 Without Node: follow the same rules by hand and replace `milestones.json` by writing a temp file in the same folder and renaming it. With neither disk nor GitHub access, give the full updated JSON and tell the user where the file lives.
 
-## Cloud mode (file in a GitHub repository)
+## GitHub mode (one or more repositories)
 
-The widget can pull `milestones.json` from a GitHub repository every few minutes (default 5). Then the file in the repository is the source of truth and you update it with a commit.
+The widget can watch several GitHub repositories. Each one keeps its own `milestones.json` (default path, at the repo root) and the widget pulls each every few minutes (default 5). The stone shows the repository whose plan changed last, unless the user picked one in its tray menu; a small label on the stone shows which one. In this mode the file in the repository is the source of truth and you update it with a commit. Do not write the local `milestones.json` (`stone.js path`) in this mode: the stone does not show it, it shows its own copy of each repository in `.milestone-stone\\repos\\`.
 
-1. Find the repository, path and branch: from the user, project notes or memory. They match `github.repo`, `github.path` (default `milestones.json`) and `github.branch` (default `main`) in the user's `%USERPROFILE%\.milestone-stone\config.json`.
-2. Start from the latest commit: `git clone --depth 1 -b <branch> https://github.com/<repo>`, or `git pull` in an existing clone.
-3. Do the operation as above, pointing the script at the file in the clone: `MILESTONE_STONE_FILE=<clone>/<path> node scripts/stone.js show | cat | apply <new.json>`.
-4. Commit only that file, directly to that branch (the widget does not see other branches or open pull requests), with a short message such as `stone: seal M2` or `stone: M1 item done`, and push.
-5. If the push is rejected because the branch moved, do not merge by hand: pull again and redo the change from step 3.
-6. Tell the user the stone will update within the polling interval (a few minutes).
+The watched list is `repos` in the user's `%USERPROFILE%\.milestone-stone\config.json`:
+
+```json
+{ "source": "github", "intervalMinutes": 5, "token": "", "repos": ["owner/app", { "repo": "owner/site", "branch": "main", "path": "milestones.json" }] }
+```
+
+1. Find the repository. When you are working in a git repository, it is that one: `git remote get-url origin` gives `owner/name`. Otherwise take it from the user, project notes or memory. Use its branch and path from `config.json` (defaults `main` and `milestones.json`).
+2. Check that the stone watches it: `node scripts/stone.js repos` on the user's computer, or the user's notes. If it is not watched, do not create a plan there on your own: ask whether to start one (see **Extracting a plan**) and tell the user to add `"owner/name"` to `repos` in `config.json` and restart the stone (on their computer you may add it yourself after they agree).
+3. Start from the latest commit of that branch: `git pull` in the working copy (stash nothing of the user's; if the working tree has unrelated changes, use a fresh `git clone --depth 1 -b <branch> https://github.com/<repo>` in a temp folder instead).
+4. Do the operation as above, pointing the script at the file in that copy: `MILESTONE_STONE_FILE=<copy>/<path> node scripts/stone.js show | cat | apply <new.json>` (cmd: `set MILESTONE_STONE_FILE=<copy>\<path>` on its own line first).
+5. Commit only that file, directly to that branch (the widget does not see other branches or open pull requests), with a short message such as `stone: seal M2` or `stone: M1 item done`, and push. If you are on a feature branch, make this commit on the watched branch from a separate clone; never mix it into the user's feature commits.
+6. If the push is rejected because the branch moved, do not merge by hand: pull again and redo the change from step 4.
+7. Tell the user the stone will show it within the polling interval (a few minutes). Because this commit makes the plan the most recently changed one, the stone also switches to this repository unless the user pinned another.
 
 Without git, with a GitHub API or connector: read the file and its `sha`, apply the same rules, and write the full new content with that `sha`. If GitHub rejects the `sha` as stale, read again and redo the change.
 
-In this mode the widget never writes to GitHub. Ticks the user makes on the stone stay local and are never removed by a pull: when your commit arrives, any item already done on the stone stays done. So keep item texts stable when you edit the plan (a renamed item loses its local tick), and when the user tells you an item is done, tick it in the repository too.
+The widget never writes to GitHub. Ticks the user makes on the stone stay in the stone's local copy of that repository and are never removed by a pull: when your commit arrives, any item already done on the stone stays done. So keep item texts stable when you edit the plan (a renamed item loses its local tick), and when the user tells you an item is done, tick it in the repository too.
+
+### Ticking on your own in a watched repository
+
+When you finish a piece of work in a watched repository that clearly satisfies one item of the active milestone (the item's text describes what you just made work and you checked it), tick that item with its own commit as above and tell the user in one sentence which item you ticked; they can untick it on the stone. Do not tick when it is only partly done or not verified, and never seal a milestone on your own: when the last item is ticked, offer to seal it.
 
 ## Schema summary (version 1)
 
@@ -65,7 +76,7 @@ In this mode the widget never writes to GitHub. Ticks the user makes on the ston
 ### Status ("how is the stone", "what's next")
 Summarise the `show` output briefly: active milestone, items done, items left, days since last progress.
 
-### Marking an item ("question types are done in M2")
+### Marking an item ("question types are done in M2", or work you just finished in a watched repo)
 - Match the item by its text. If it is ambiguous, ask which one.
 - Set `done: true` (or `false` to undo) and `touched: true`; set the milestone's `lastProgress` to now.
 - If the milestone is `paused`, make it `active`.
@@ -99,4 +110,5 @@ Do not touch sealed (`done`) milestones; ask first if the user wants to change o
 - Change anything about how the stone looks (index.html) from this skill.
 - Seal a milestone or change the plan without the user's approval.
 - Write `milestones.json` piece by piece; always write the full content atomically.
-- In cloud mode, commit anything other than the milestones file, or commit to a branch the widget does not read.
+- In GitHub mode, commit anything other than the milestones file, or commit to a branch the widget does not read.
+- Write a plan into a repository the stone does not watch without asking.

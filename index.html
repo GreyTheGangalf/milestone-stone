@@ -118,10 +118,32 @@
   .quit { font-size: 10px; text-align: center; opacity: .55; cursor: pointer; }
   .quit:hover { opacity: .9; }
   .hidden { display: none !important; }
+
+  /* Hangi GitHub deposu: kapalı taşın tepesinde küçük bir taş levha.
+     Taşla birlikte büyüyüp küçülmez, her boyutta okunur kalsın diye. */
+  .repo-tag-box {
+    position: absolute; right: 0; width: calc(300px * var(--closed, 0.27));
+    bottom: calc(438px * var(--closed, 0.27) + 3px);
+    display: flex; justify-content: center; pointer-events: none;
+    transition: opacity .3s;
+  }
+  .repo-tag {
+    flex-shrink: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font: 10px/1.5 "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: .6px;
+    color: #eadfcf; text-shadow: 0 1px 1px rgba(0,0,0,.7);
+    background: linear-gradient(#5b5650, #3d3934);
+    border: 1px solid rgba(20,18,16,.7); border-left: 3px solid #9c2219; border-radius: 3px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 1px 3px rgba(0,0,0,.45);
+    padding: 0 6px 0 5px;
+  }
+  .stage:has(.card.open) .repo-tag-box, .stage:has(.card.cutting) .repo-tag-box { opacity: 0; }
+  .repo-line { font-size: 10px; text-align: center; letter-spacing: .5px; opacity: .7; margin-bottom: 4px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body>
-<div class="stage">
+<div class="stage" id="stage">
+  <div class="repo-tag-box hidden" id="repoTagBox"><span class="repo-tag" id="repoTag"></span></div>
   <div class="card" id="card">
   <div class="flip">
 
@@ -228,6 +250,7 @@
       </svg>
       <div class="nav close"><button id="flipBack" title="Geri çevir">↺</button></div>
       <div class="carved">
+        <div class="repo-line hidden" id="repoLine"></div>
         <div class="nav">
           <button id="prev" title="Önceki taş">‹</button>
           <span class="mid" id="mid">M0</span>
@@ -304,6 +327,7 @@ if (!api) document.body.classList.add('preview');
 let state = null;
 let view = 0;          // arka yüzde bakılan taş
 let sound = true;      // mühürlerken ses (tepsi menüsünden)
+let source = { name: '', full: '' };   // GitHub modunda taşın gösterdiği depo
 const $ = id => document.getElementById(id);
 const card = $('card');
 
@@ -387,6 +411,14 @@ function renderBack() {
 }
 
 function render() { renderFront(); renderBack(); }
+
+// Depo etiketi: kapalı taşın tepesinde kısa ad, açık planın başında owner/name.
+function renderSource() {
+  $('repoTag').textContent = source.name;
+  $('repoTagBox').classList.toggle('hidden', !source.name);
+  $('repoLine').textContent = source.full;
+  $('repoLine').classList.toggle('hidden', !source.full);
+}
 
 function mark(idx, val) {
   const m = state.milestones[view];
@@ -744,11 +776,23 @@ if (api) {
   });
   api.onStatsChanged(() => { if (card.classList.contains('open')) renderStats(); });
   api.onView(v => {
-    card.style.setProperty('--closed', String(v.closedScale));
+    $('stage').style.setProperty('--closed', String(v.closedScale));   // taş ve depo etiketi birlikte
     sound = v.sound;
   });
   api.onOpenCard(() => { if (state) openCard(); });
-  api.onPlaySeal(() => playSeal());
+  // Tepsideki "Dene" kimliksiz gelir; başka depoya geçince orada mühürlenen taşın kimliğiyle gelir.
+  api.onPlaySeal(id => playSeal(id ? labelOf({ id }) : undefined));
+  // Taş başka bir depoya geçti: planı yeniden yükle, bunu bir değişiklik sayma.
+  api.onSource(async s => {
+    source = s || { name: '', full: '' };
+    renderSource();
+    if (!s || !s.reload) return;
+    if (cutting) resetSeal();   // önceki deponun kesiği yarıda kalsın
+    state = await load();
+    view = Math.min(state.current, state.milestones.length - 1);
+    render();
+    if (card.classList.contains('open')) renderStats();
+  });
 }
 
 (async () => {
@@ -759,6 +803,4 @@ if (api) {
 })();
 </script>
 </body>
-</html>```
-
-
+</html>

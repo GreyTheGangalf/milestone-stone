@@ -1,4 +1,4 @@
-# Milestone Taşı (v0.6)
+# Milestone Taşı (v0.7)
 
 Masaüstünün sağ alt köşesinde duran küçük bir taş. Ortasındaki yuvarlakta aktif milestone'un numarası yazar.
 
@@ -25,6 +25,7 @@ npm start
 - Bütün maddeler + olunca **geriye bakış** kutusu ve **Mühürle** düğmesi çıkar. Mühürleme anında taşın yanında bir samuray belirir, tek bir çapraz çekişle taşı ikiye keser, yarılar kesik boyunca ayrılır; kılıç kınına girince yarılar altın bir dikişle birleşir ve taş sıradaki milestone'a geçer (parlama, ışık dalgaları, kıvılcımlar). Davul, çelik çınlaması, taş çatlaması, kın tıkı ve geniş bir akorla biten ses Web Audio ile üretilir. Skill ya da GitHub taşı mühürlerse de aynısı olur.
 - Planın altındaki satır ilerlemeni sayar: kaç gün üst üste ilerlediğin (en az bir maddeyi tamamladığın günler), toplam kaç iş tamamladığın ve kaç taş mühürlediğin. Bugün henüz ilerleme olmaması seriyi bozmaz; gün bitene kadar dünkü seri sayılır.
 - Aktif taşta 5 gün boyunca ilerleme olmazsa halka yavaşça nabız gibi atmaya başlar.
+- **Depo etiketi:** GitHub modunda taşın tepesindeki küçük levha taşın hangi depoyu gösterdiğini yazar (açık planın başında `sahip/ad` olarak da görünür).
 - **↺:** taşı geri çevirir. **taşı gizle:** taşı ekrandan kaldırır, uygulama tepside çalışmaya devam eder. Uygulama bir sonraki açılışta taşı yine gösterir.
 
 ## Tepsi menüsü
@@ -32,6 +33,7 @@ npm start
 Taş açıkken görev çubuğunda, saatin yanındaki gizli simgeler (^) arasında taş simgesi durur. Simgeye sol tıklayınca taş öne gelir. Sağ tıklayınca menü açılır:
 
 - **Taşı göster / gizle**
+- **Proje** (yalnızca GitHub modunda): **Otomatik: en son hareket eden** seçiliyken taş, planı en son değişen depoyu gösterir (Claude bir maddeyi tiklediğinde ya da sen taşta tiklediğinde). Listeden bir depo seçersen taş o depoda kalır; her deponun yanında aktif milestone'u ve yüzdesi yazar.
 - **Boyut:** Küçük (%75), Orta (%100), Büyük (%130). İnce ayar için farenin imleci taşın üstündeyken **Ctrl + fare tekerleği** (%50 ile %200 arası, %5 adımlarla).
 - **Köşeye geri al:** sürüklenmiş taşı sağ alt köşeye döndürür.
 - **Her zaman üstte tut:** kapalıyken (varsayılan) taş masaüstünde durur ve açtığın pencerelerin arkasında kalır. Görmek istediğinde simgeye tıkla.
@@ -39,7 +41,7 @@ Taş açıkken görev çubuğunda, saatin yanındaki gizli simgeler (^) arasınd
 - **Tamamlanınca bildirim gönder:** taş bir milestone'un bütün maddelerinin tamamlandığını dışarıdan öğrendiğinde (skill, GitHub ya da dosyayı elle düzenleme) motive edici bir Windows bildirimi gönderir. Bildirime tıklayınca taş açılır ve mühürlemeye hazır olur. Taşın üstünde kendin tiklediğinde bildirim gelmez, çünkü Mühürle düğmesi zaten çıkar.
 - **Mühürlerken ses çal:** mühürleme sesini açar ya da kapatır.
 - **Dene → Bildirim / Mühürleme anı:** ikisini de gerçek bir milestone'u bitirmeden görmek için.
-- **GitHub'dan şimdi çek** (yalnızca GitHub modunda)
+- **GitHub'dan şimdi çek** (yalnızca GitHub modunda, bütün depolar)
 - **Taşı kapat:** uygulamadan çıkar.
 
 Bu ayarlar ve taşın yeri `%USERPROFILE%\.milestone-stone\prefs.json` dosyasında saklanır. Seri için ilerleme yapılan günler `activity.json` dosyasında tutulur. `milestones.json` içindeki eski `settings.alwaysOnTop` ayarı artık kullanılmıyor.
@@ -61,12 +63,51 @@ Ayarlar (`settings`):
 
 Pencereyle ilgili ayarlar (boyut, üstte tutma) tepsi menüsünde.
 
-## GitHub modu (bulut projeleri için)
+## GitHub modu (birden fazla proje)
 
-Claude bulut projelerinde senin diskine yazamaz. Bu durumda `milestones.json` bir GitHub deposunda durur, Claude onu commit'le günceller, taş da birkaç dakikada bir depodan çeker.
+Her projenin kendi deposunda kendi `milestones.json` dosyası durur. Claude işi bitirince o depodaki dosyayı commit'le günceller, taş da izlediği depoları birkaç dakikada bir çeker. Taş en son hareket eden projeyi gösterir; tepsiden başka bir projeye geçebilirsin.
 
 1. `config.example.json` dosyasını `%USERPROFILE%\.milestone-stone\config.json` olarak kopyala:
 
+```
+copy config.example.json %USERPROFILE%\.milestone-stone\config.json
+```
+
+2. `repos` listesine izlemek istediğin depoları `sahip/ad` olarak yaz. Yalnızca bu listedeki depolar taşa gelir; artık bakmadığın bir depoyu listeden çıkarman yeter. Dosya depoda başka bir yerdeyse ya da başka daldaysa depoyu nesne olarak yaz: `{ "repo": "sahip/ad", "path": "docs/milestones.json", "branch": "dev" }`. `intervalMinutes` kaç dakikada bir bakılacağı (en az 1, varsayılan 5), bütün depolar için.
+3. Depolardan biri özelse (private) bir token gerekir, aşağıya bak.
+4. Taşı yeniden başlat.
+
+Her deponun planının yerel kopyası `%USERPROFILE%\.milestone-stone\repos\` klasöründe (`sahip__ad.json`) durur. Ağ yoksa taş bu kopyaları gösterir.
+
+v0.3'ün tek depolu `config.json` biçimi (`"github": { "repo": ... }`) de çalışmaya devam eder. v0.7'ye geçerken eski `milestones.json` dosyası listedeki ilk deponun kopyası olur, böylece taşta attığın tikler kaybolmaz.
+
+Kimliği belirtilmemiş (token'sız) istekler için GitHub saatte 60 istek sınırı koyar. 5 dakikada bir bakan taş depo başına saatte 12 istek yapar, yani token'sız en fazla 4 depo rahat sığar. Daha fazlası için bir token ekle ya da `intervalMinutes` değerini büyüt.
+
+### Özel (private) depo
+
+Taş özel depodaki dosyayı okumak için yalnızca okuma izni olan bir token kullanır:
+
+1. GitHub'da **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. **Repository access:** "Only select repositories" seç ve izlediğin depoları işaretle.
+3. **Permissions → Repository permissions → Contents:** "Read-only". Başka izin verme.
+4. Bir son kullanma tarihi seç ve token'ı oluştur.
+5. Token'ı `config.json` içindeki `token` alanına yapıştır (bütün depolar için geçerli; tek bir depoya ayrı token gerekiyorsa o deponun nesnesine `"token"` yaz). İstersen dosyaya yazmak yerine ortam değişkeni olarak ver (cmd'de bir kez, sonra taşı yeniden başlat):
+
+```
+setx MILESTONE_STONE_GITHUB_TOKEN "github_pat_..."
+```
+
+Token yanlışsa ya da süresi dolduysa taş son geçerli hali göstermeye devam eder ve nedenini terminale yazar (401: token yanlış ya da süresi dolmuş; 404: depo, yol ya da dal yanlış veya token o depoyu göremiyor). Token yalnızca senin bilgisayarında durur; `config.json` dosyasını bir depoya koyma.
+
+Ağ yoksa ya da GitHub hata verirse taş son geçerli hali göstermeye devam eder. Depodaki dosya şemaya uymuyorsa uygulanmaz. Taş GitHub'a hiçbir şey yazmaz. Taşa attığın + tikleri hiçbir zaman silinmez: depodan yeni bir plan gelse de, taşı yeniden başlatsan da, başka projeye geçip dönsen de tikli maddeler tikli kalır (her deponun kendi kopyasında, milestone id'si ve madde metniyle eşleşir). Depoda tiklenen maddeler de taşa gelir. Yerelde bir tiki geri alırsan ama depoda tikliyse, depodaki tik geri gelir.
+
+`config.json` dosyasını silersen ya da `"source"` değerini `"local"` yaparsan taş yerel dosya moduna (`milestones.json`) döner.
+
+## Claude skill'i
+
+`skills/milestone-stone` klasörü bir Claude skill'i. Claude ile konuşurken "M0 bitti", "M1'de Wikidata sorgusu tamam" ya da "PROJE.md'den milestone planı çıkar" dediğinde dosyayı günceller; taş kendini yeniler. GitHub modunda Claude, izlenen bir depoda bir maddeyi gerçekten bitirdiğinde o maddeyi kendisi tikler (commit'le) ve sana hangisini tiklediğini söyler; taşta geri alabilirsin. Mühürlemeyi hiçbir zaman sormadan yapmaz. `node skills\milestone-stone\scripts\stone.js repos` taşın izlediği depoları listeler.
+
+Claude Code'da kurmak için klasörü kopyala:
 
 ```
 xcopy /E /I skills\milestone-stone %USERPROFILE%\.claude\skills\milestone-stone
