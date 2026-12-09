@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "project": "Türkiye Halüsinasyon Haritası",
-  "updatedAt": "2026-12-09T16:25:00.000Z",
-  "updatedBy": null,
+  "updatedAt": "2026-12-09T16:30:00.000Z",
+  "updatedBy": "skill",
   "settings": {
     "alwaysOnTop": true,
     "staleDays": 5
@@ -26,7 +26,10 @@
           "text": "Tek script 3 modele aynı soruyu sorup cevapları kaydediyor",
           "done": true
         },
-        { "text": "Bildirim testi", "done": true }
+        {
+          "text": "Bildirim testi",
+          "done": true
+        }
       ],
       "startedAt": null,
       "lastProgress": null,
@@ -40,15 +43,15 @@
       "items": [
         {
           "text": "Wikidata sorgusu çalışıyor",
-          "done": false
+          "done": true
         },
         {
           "text": "200 ilçelik dengeli örneklem CSV'si hazır",
-          "done": false
+          "done": true
         },
         {
           "text": "20 satır elle kontrol edildi",
-          "done": false
+          "done": true
         }
       ],
       "startedAt": null,
