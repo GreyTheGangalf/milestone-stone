@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "project": "Türkiye Halüsinasyon Haritası",
-  "updatedAt": "2026-12-09T16:30:00.000Z",
-  "updatedBy": "skill",
+  "updatedAt": null,
+  "updatedBy": null,
   "settings": {
     "alwaysOnTop": true,
     "staleDays": 5
@@ -16,19 +16,15 @@
       "items": [
         {
           "text": "Repo iskeleti hazır",
-          "done": true
+          "done": false
         },
         {
           "text": "API anahtarları ve harcama limitleri ayarlı",
-          "done": true
+          "done": false
         },
         {
           "text": "Tek script 3 modele aynı soruyu sorup cevapları kaydediyor",
-          "done": true
-        },
-        {
-          "text": "Bildirim testi",
-          "done": true
+          "done": false
         }
       ],
       "startedAt": null,
@@ -43,15 +39,15 @@
       "items": [
         {
           "text": "Wikidata sorgusu çalışıyor",
-          "done": true
+          "done": false
         },
         {
           "text": "200 ilçelik dengeli örneklem CSV'si hazır",
-          "done": true
+          "done": false
         },
         {
           "text": "20 satır elle kontrol edildi",
-          "done": true
+          "done": false
         }
       ],
       "startedAt": null,
