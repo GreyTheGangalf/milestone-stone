@@ -1,11 +1,12 @@
 // Milestone Stone — preferences of the widget on this computer
-// (size, position, always on top, notifications, sound).
+// (size, position, always on top, notifications, sound, language).
 // Kept in %USERPROFILE%\.milestone-stone\prefs.json, separate from
 // milestones.json: in GitHub mode milestones.json is replaced by the copy in
 // the repository, and window settings should not travel with the plan.
 // Has no Electron dependency, so it can be tested with `node --test`.
 const fs = require('fs');
 const { atomicWrite } = require('./store');
+const { CHOICES } = require('./i18n');
 
 // Size presets shown in the tray menu. 1 is the original size.
 const SIZES = { small: 0.75, medium: 1, large: 1.3 };
@@ -18,6 +19,8 @@ const DEFAULTS = {
     alwaysOnTop: false,     // the stone stays on the desktop and goes behind windows
     notifications: true,    // notify when a milestone is completed from outside
     sound: true,            // short sound when a stone is sealed
+    language: 'auto',       // 'auto' follows the Windows language; or 'tr' / 'en'
+    setupDone: false,       // the setup window was finished or skipped once
     position: null          // null: bottom right corner. Otherwise distance of the
                             // window's right and bottom edges from the right and
                             // bottom edges of the primary screen's work area.
@@ -49,7 +52,8 @@ function normalizePosition(pos) {
 function normalizePrefs(raw) {
     const p = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
     p.scale = p.scale === undefined ? DEFAULTS.scale : clampScale(p.scale);
-    for (const key of ['alwaysOnTop', 'notifications', 'sound']) {
+    if (!CHOICES.includes(p.language)) p.language = DEFAULTS.language;
+    for (const key of ['alwaysOnTop', 'notifications', 'sound', 'setupDone']) {
         if (typeof p[key] !== 'boolean') p[key] = DEFAULTS[key];
     }
     p.position = normalizePosition(p.position);

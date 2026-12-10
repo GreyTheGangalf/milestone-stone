@@ -1,6 +1,7 @@
 // Milestone Stone — finds milestones that were just completed, and words the
 // notification for them. The notification itself is shown by main.js.
 // Has no Electron dependency, so it can be tested with `node --test`.
+const { STRINGS, t } = require('./i18n');
 
 // A milestone is "completed" when it is still open (active or paused) and
 // every item of its definition of done is ticked. Sealing it is the next step.
@@ -27,32 +28,29 @@ function findNewlySealed(prev, next) {
     return next.milestones.filter(m => m && m.status === 'done' && !before.has(m.id));
 }
 
-// The user-facing texts are Turkish, like the rest of the stone.
-const MESSAGES = [
-    'Bir taş daha yerine oturdu. Yol artık biraz daha belli.',
-    'Küçük adımlar birikti ve bir kilometre taşı oldu.',
-    'Bitti dediğin şey gerçekten bitti. Bunu bir an kutla.',
-    'Durmadın, bitirdin. Kısa bir molayı hak ettin.',
-    'Sözünü tuttun. Sıradaki taş seni bekliyor.',
-    'Bu taşı sen yonttun. İzini bırakmak için mühürle.'
-];
+// The user-facing texts live in i18n.js. `lang` is 'tr' or 'en'; Turkish is
+// the default so older callers keep their texts.
+const MESSAGES = STRINGS.tr['notify.lines'];
 
-function completionMessage(m, random = Math.random) {
-    const line = MESSAGES[Math.floor(random() * MESSAGES.length) % MESSAGES.length];
-    const title = m.title ? `${m.id} tamamlandı: ${m.title}` : `${m.id} tamamlandı`;
-    return { title, body: `${line}\nTaşa tıklayıp geriye bakışını yazabilir ve mühürleyebilirsin.` };
+function completionMessage(m, random = Math.random, lang = 'tr') {
+    const lines = t(lang, 'notify.lines');
+    const line = lines[Math.floor(random() * lines.length) % lines.length];
+    const title = m.title ? t(lang, 'notify.completedTitle', { id: m.id, title: m.title }) : t(lang, 'notify.completed', { id: m.id });
+    return { title, body: `${line}\n${t(lang, 'notify.hint')}` };
 }
 
-// Short summary for the tray tooltip, e.g. "Milestone Taşı · M1 %60".
-function progressSummary(state) {
-    const name = 'Milestone Taşı';
+// Short summary for the tray tooltip, e.g. "Milestone Taşı · M1 %60" or
+// "Milestone Stone · M1 60%".
+function progressSummary(state, lang = 'tr') {
+    const name = t(lang, 'appName');
     if (!state || !Array.isArray(state.milestones)) return name;
     const m = state.milestones[state.current];
-    if (!m) return `${name} · hepsi mühürlendi`;
+    if (!m) return `${name} · ${t(lang, 'summary.allSealed')}`;
     const total = m.items.length;
     const done = m.items.filter(it => it.done).length;
     const pct = total ? Math.round(done / total * 100) : 0;
-    return `${name} · ${m.id} %${pct}${m.status === 'paused' ? ' (duraklatıldı)' : ''}`;
+    const percent = lang === 'tr' ? `%${pct}` : `${pct}%`;
+    return `${name} · ${m.id} ${percent}${m.status === 'paused' ? t(lang, 'summary.paused') : ''}`;
 }
 
 module.exports = { isCompleted, findNewlyCompleted, findNewlySealed, completionMessage, progressSummary, MESSAGES };

@@ -1,4 +1,4 @@
-// Milestone Stone — which GitHub repositories the stone watches (v0.7).
+// Milestone Stone — which GitHub repositories the stone watches (v0.7, v0.8).
 // Each watched repository keeps its own milestones.json. The stone keeps a
 // local copy of each one in %USERPROFILE%\.milestone-stone\repos\ and shows one
 // of them: the one with the most recent change, unless the user picked one in
@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { parse, atomicWrite } = require('./store');
+const { t } = require('./i18n');
 
 const DEFAULTS = { path: 'milestones.json', branch: 'main', intervalMinutes: 5, token: '' };
 const MIN_INTERVAL_MINUTES = 1;
@@ -44,8 +45,10 @@ function repoKey(repo, branch = DEFAULTS.branch, filePath = DEFAULTS.path) {
 // Accepts the v0.3 shape ("github": { repo, path, branch, intervalMinutes, token })
 // and the v0.7 shape ("repos": [...] with shared intervalMinutes and token).
 // The token can also come from the MILESTONE_STONE_GITHUB_TOKEN env variable;
-// a token on a single repo entry wins over the shared one.
-function loadSources(file, env = process.env) {
+// a token on a single repo entry wins over the shared one. Since v0.8 the
+// token from "Connect with GitHub" (auth.json) is used when none of these is
+// set: pass it as `fallback.token`.
+function loadSources(file, env = process.env, fallback = {}) {
     let text;
     try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
     const cfg = JSON.parse(text.replace(/^﻿/, ''));
@@ -55,7 +58,8 @@ function loadSources(file, env = process.env) {
     const shared = { ...DEFAULTS, ...legacy, ...pick(cfg, ['path', 'branch', 'intervalMinutes', 'token']) };
     const minutes = Number(shared.intervalMinutes);
     shared.intervalMinutes = Number.isFinite(minutes) ? Math.max(MIN_INTERVAL_MINUTES, minutes) : DEFAULTS.intervalMinutes;
-    shared.token = env.MILESTONE_STONE_GITHUB_TOKEN || (typeof shared.token === 'string' ? shared.token.trim() : '');
+    shared.token = env.MILESTONE_STONE_GITHUB_TOKEN || (typeof shared.token === 'string' ? shared.token.trim() : '')
+        || (fallback && typeof fallback.token === 'string' ? fallback.token : '');
 
     let list;
     if (Array.isArray(cfg.repos)) list = cfg.repos;
@@ -121,9 +125,91 @@ function seedFromLegacy(legacyFile, firstCacheFile) {
     return true;
 }
 
+// --- Writing config.json from the setup window (v0.8) -------------------------
+// Nobody has to edit config.json by hand any more. These keep everything the
+// user (or an older version) put there, and only change "source" and "repos".
+
+// The config as it is on disk: {} when there is none. Throws on broken JSON,
+// so a file the user is editing by hand is never overwritten.
+function readRawConfig(file) {
+    let text;
+    try { text = fs.readFileSync(file, 'utf8'); } catch { return {}; }
+    const cfg = JSON.parse(text.replace(/^\uFEFF/, ''));
+    return cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : {};
+}
+
+// "owner/name" of every repository in a raw config (both shapes), in order.
+function watchedNames(raw) {
+    if (!raw || typeof raw !== 'object') return [];
+    const list = Array.isArray(raw.repos) ? raw.repos
+        : raw.github && typeof raw.github.repo === 'string' ? [raw.github.repo] : [];
+    return list.map(e => (typeof e === 'string' ? e : e && e.repo)).filter(r => typeof r === 'string').map(r => r.trim());
+}
+
+// Returns a new raw config that watches exactly `names`: "owner/name"
+// strings, or { repo, branch } for a repository whose default branch is not
+// "main". Entries already in "repos" keep their own branch, path and token;
+// new ones are added in the order given. No repository means local
+// mode. The v0.3 "github" block is turned into the "repos" list, keeping its
+// path, branch, interval and token as the shared values.
+function withRepos(raw, names) {
+    const cfg = { ...(raw || {}) };
+    const old = new Map();
+    const oldList = Array.isArray(cfg.repos) ? cfg.repos
+        : cfg.github && typeof cfg.github === 'object' && typeof cfg.github.repo === 'string' ? [cfg.github.repo] : [];
+    for (const e of oldList) {
+        const name = typeof e === 'string' ? e.trim() : e && typeof e.repo === 'string' ? e.repo.trim() : null;
+        if (name && !old.has(name.toLowerCase())) old.set(name.toLowerCase(), e);
+    }
+    if (cfg.github && typeof cfg.github === 'object') {
+        const { repo, ...shared } = cfg.github;
+        for (const [k, v] of Object.entries(shared)) if (cfg[k] === undefined) cfg[k] = v;
+        delete cfg.github;
+    }
+    const seen = new Set();
+    const repos = [];
+    for (const n of names || []) {
+        const name = String(n && typeof n === 'object' ? n.repo : n).trim();
+        const branch = n && typeof n === 'object' && typeof n.branch === 'string' ? n.branch.trim() : '';
+        if (!REPO_RE.test(name) || seen.has(name.toLowerCase())) continue;
+        seen.add(name.toLowerCase());
+        const prev = old.get(name.toLowerCase());
+        if (prev) repos.push(typeof prev === 'object' ? pick(prev, ['repo', 'path', 'branch', 'token']) : prev.trim());
+        else repos.push(branch && branch !== (cfg.branch || DEFAULTS.branch) ? { repo: name, branch } : name);
+    }
+    cfg.source = repos.length ? 'github' : 'local';
+    cfg.repos = repos;
+    if (cfg.intervalMinutes === undefined) cfg.intervalMinutes = DEFAULTS.intervalMinutes;
+    return cfg;
+}
+
+function saveRawConfig(file, cfg) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    atomicWrite(file, JSON.stringify(cfg, null, 4) + '\n');
+}
+
+// A minimal valid plan for a repository that has none yet: one active
+// milestone with two items. Used for the "create an empty plan on GitHub"
+// link, and as the stone's first copy until the real plan is pulled.
+function emptyPlan(project, lang = 'tr', now = new Date()) {
+    return {
+        schemaVersion: 1,
+        project: project || '',
+        updatedAt: null,
+        updatedBy: null,
+        settings: { staleDays: 5 },
+        current: 0,
+        milestones: [{
+            id: 'M0', title: t(lang, 'plan.firstTitle'), status: 'active',
+            items: t(lang, 'plan.firstItems').map(text => ({ text, done: false })),
+            startedAt: now.toISOString(), lastProgress: null, doneAt: null, retro: ''
+        }]
+    };
+}
+
 // "owner/name" -> "name", for the small label on the stone.
 function shortName(source) {
     return source ? source.repo.split('/')[1] : '';
 }
 
-module.exports = { loadSources, normalizeRepo, repoKey, cacheFile, readCache, mostRecent, seedFromLegacy, shortName, updatedTime };
+module.exports = { emptyPlan, readRawConfig, watchedNames, withRepos, saveRawConfig, loadSources, normalizeRepo, repoKey, cacheFile, readCache, mostRecent, seedFromLegacy, shortName, updatedTime };

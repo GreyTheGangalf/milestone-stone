@@ -8,6 +8,10 @@
 //                                   and write it atomically to the state file
 //   node stone.js repos             list the GitHub repositories the stone watches
 //                                   (from config.json; "local mode" if none)
+//   node stone.js watch owner/name [branch] [path]
+//                                   add a repository to the stone's list (only
+//                                   after the user agreed); the running stone
+//                                   picks it up within a few seconds
 //
 // Set MILESTONE_STONE_FILE to use a different file.
 const fs = require('fs');
@@ -80,6 +84,38 @@ function repos() {
     }).join('\n');
 }
 
+// Adds a repository to "repos" in config.json, keeping everything else.
+// Switches a local-mode stone to GitHub mode. Does nothing if it is listed.
+function watch(repo, branch, filePath) {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '')) fail('usage: node stone.js watch owner/name [branch] [path]');
+    let cfg = {};
+    if (fs.existsSync(CONFIG)) {
+        try { cfg = JSON.parse(fs.readFileSync(CONFIG, 'utf8').replace(/^\uFEFF/, '')); }
+        catch (e) { fail(`${CONFIG} is not valid JSON, not changed: ${e.message}`); }
+        if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) fail(`${CONFIG} is not an object, not changed`);
+    }
+    // The v0.3 shape: turn "github": { repo, ... } into the "repos" list.
+    if (!Array.isArray(cfg.repos) && cfg.github && typeof cfg.github === 'object') {
+        const { repo: old, ...shared } = cfg.github;
+        for (const [k, v] of Object.entries(shared)) if (cfg[k] === undefined) cfg[k] = v;
+        cfg.repos = old ? [old] : [];
+        delete cfg.github;
+    }
+    if (!Array.isArray(cfg.repos)) cfg.repos = [];
+    const names = cfg.repos.map(e => String(typeof e === 'string' ? e : e && e.repo).toLowerCase());
+    if (cfg.source === 'github' && names.includes(repo.toLowerCase())) return `${repo} is already watched.`;
+    if (!names.includes(repo.toLowerCase())) {
+        const entry = { repo };
+        if (branch && branch !== (cfg.branch || 'main')) entry.branch = branch;
+        if (filePath && filePath !== (cfg.path || 'milestones.json')) entry.path = filePath;
+        cfg.repos.push(Object.keys(entry).length > 1 ? entry : repo);
+    }
+    cfg.source = 'github';
+    if (cfg.intervalMinutes === undefined) cfg.intervalMinutes = 5;
+    atomicWrite(CONFIG, JSON.stringify(cfg, null, 4) + '\n');
+    return `Added ${repo}. The stone watches ${cfg.repos.length} repositor${cfg.repos.length === 1 ? 'y' : 'ies'} now and pulls it within a few seconds.`;
+}
+
 function summary(s) {
     const lines = [`Project: ${s.project || '(untitled)'}   file: ${FILE}`];
     s.milestones.forEach((m, i) => {
@@ -110,6 +146,9 @@ else if (cmd === 'show') {
     console.log('Written.\n' + summary(s));
 } else if (cmd === 'repos') {
     console.log(repos());
+} else if (cmd === 'watch') {
+    const [, , , branch, filePath] = process.argv.slice(1);
+    console.log(watch(arg, branch, filePath));
 } else {
-    fail('commands: path | show | cat | apply <new.json> | repos');
+    fail('commands: path | show | cat | apply <new.json> | repos | watch owner/name [branch] [path]');
 }

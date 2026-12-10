@@ -320,6 +320,7 @@
   </g>
 </svg>
 
+<script src="i18n.js"></script>
 <script>
 const api = window.stoneAPI || null;
 if (!api) document.body.classList.add('preview');
@@ -328,6 +329,24 @@ let state = null;
 let view = 0;          // arka yüzde bakılan taş
 let sound = true;      // mühürlerken ses (tepsi menüsünden)
 let source = { name: '', full: '' };   // GitHub modunda taşın gösterdiği depo
+// Language of the texts: 'tr' or 'en', from the tray menu (main.js sends it
+// with the view). Without the app (preview in a browser) it follows the browser.
+let lang = window.StoneI18n.resolveLanguage('auto', navigator.languages);
+function T(key, params) { return window.StoneI18n.t(lang, key, params); }
+
+// Texts that sit in the HTML itself.
+function applyStaticTexts() {
+  document.documentElement.lang = lang;
+  document.title = T('appName');
+  $('frontSvg').setAttribute('aria-label', T('stone.aria'));
+  $('flipBack').title = T('stone.flipBack');
+  $('prev').title = T('stone.prev');
+  $('next').title = T('stone.next');
+  $('retro').placeholder = T('stone.retroPlaceholder');
+  $('seal').textContent = T('stone.seal');
+  $('hideStone').textContent = T('stone.hide');
+  $('hideStone').title = T('stone.hideTitle');
+}
 const $ = id => document.getElementById(id);
 const card = $('card');
 
@@ -379,10 +398,9 @@ function renderBack() {
   $('title').textContent = m.title;
 
   const d = daysSince(m.lastProgress);
-  const statusTxt = { active: 'aktif', paused: 'duraklatıldı', done: 'mühürlendi', pending: 'sırası gelmedi' }[m.status];
-  let meta = statusTxt;
-  if (m.status === 'done' && m.doneAt) meta += ' · ' + new Date(m.doneAt).toLocaleDateString('tr-TR');
-  else if (m.status === 'active' || m.status === 'paused') meta += ' · ' + (d === null ? 'henüz ilerleme yok' : d === 0 ? 'son ilerleme bugün' : `son ilerleme ${d} gün önce`);
+  let meta = T('status.' + m.status);
+  if (m.status === 'done' && m.doneAt) meta += ' · ' + new Date(m.doneAt).toLocaleDateString(window.StoneI18n.locale(lang));
+  else if (m.status === 'active' || m.status === 'paused') meta += ' · ' + (d === null ? T('stone.noProgress') : d === 0 ? T('stone.progressToday') : T('stone.progressDays', { n: d }));
   $('meta').textContent = meta;
 
   const editable = m.status === 'active' || m.status === 'paused';
@@ -392,8 +410,8 @@ function renderBack() {
     if (it.done) li.classList.add('done');
     const t = document.createElement('span'); t.className = 't'; t.textContent = it.text;
     const pm = document.createElement('span'); pm.className = 'pm';
-    const plus = document.createElement('button'); plus.textContent = '+'; plus.title = 'Tamamlandı';
-    const minus = document.createElement('button'); minus.textContent = '−'; minus.title = 'Tamamlanmadı';
+    const plus = document.createElement('button'); plus.textContent = '+'; plus.title = T('stone.itemDone');
+    const minus = document.createElement('button'); minus.textContent = '−'; minus.title = T('stone.itemNotDone');
     plus.classList.toggle('on', it.done); minus.classList.toggle('on', !it.done && !!it.touched);
     plus.disabled = minus.disabled = !editable;
     plus.onclick = () => mark(idx, true);
@@ -403,7 +421,7 @@ function renderBack() {
 
   const allDone = m.items.every(i => i.done);
   $('pause').classList.toggle('hidden', !editable);
-  $('pause').textContent = m.status === 'paused' ? 'Devam et' : 'Duraklat';
+  $('pause').textContent = m.status === 'paused' ? T('stone.resume') : T('stone.pause');
   $('seal').classList.toggle('hidden', !(editable && allDone));
   $('retro').classList.toggle('hidden', !(editable && allDone));
   $('retroRead').classList.toggle('hidden', !(m.status === 'done' && m.retro));
@@ -700,10 +718,10 @@ async function renderStats() {
   if (!api) { $('stats').textContent = ''; return; }
   const s = await api.stats();
   const parts = [];
-  if (s.streak >= 2) parts.push(`${s.streak} gün üst üste`);
-  else if (s.streak === 1) parts.push('bugün ilerledin');
-  parts.push(`${s.done} iş tamam`);
-  if (s.sealed) parts.push(`${s.sealed} mühür`);
+  if (s.streak >= 2) parts.push(T('stats.streak', { n: s.streak }));
+  else if (s.streak === 1) parts.push(T('stats.today'));
+  parts.push(T('stats.done', { n: s.done }));
+  if (s.sealed) parts.push(T('stats.sealed', { n: s.sealed }));
   $('stats').textContent = parts.join(' · ');
 }
 
@@ -778,6 +796,11 @@ if (api) {
   api.onView(v => {
     $('stage').style.setProperty('--closed', String(v.closedScale));   // taş ve depo etiketi birlikte
     sound = v.sound;
+    if (v.lang && v.lang !== lang) {
+      lang = v.lang;
+      applyStaticTexts();
+      if (state) { renderBack(); if (card.classList.contains('open')) renderStats(); }
+    }
   });
   api.onOpenCard(() => { if (state) openCard(); });
   // Tepsideki "Dene" kimliksiz gelir; başka depoya geçince orada mühürlenen taşın kimliğiyle gelir.
@@ -796,6 +819,7 @@ if (api) {
 }
 
 (async () => {
+  applyStaticTexts();
   state = await load();
   const m = state.milestones[state.current];
   if (m && m.status === 'active' && !m.startedAt) { m.startedAt = new Date().toISOString(); save(); }
