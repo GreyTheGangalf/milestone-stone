@@ -12,7 +12,7 @@ const { atomicWrite } = require('./store');
 // The client id of the "Milestone Stone" OAuth App on GitHub. It is not a
 // secret. Fill it in after registering the app (README → GitHub app), or set
 // "oauthClientId" in config.json / MILESTONE_STONE_CLIENT_ID.
-const DEFAULT_CLIENT_ID = '';
+const DEFAULT_CLIENT_ID = 'Ov23liQ92YvsX1vYvUNe';
 
 const DEVICE_CODE_URL = 'https://github.com/login/device/code';
 const TOKEN_URL = 'https://github.com/login/oauth/access_token';
