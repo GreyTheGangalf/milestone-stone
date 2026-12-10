@@ -1,6 +1,6 @@
 ---
 name: milestone-stone
-description: Reads and updates the milestones.json file of the Milestone Stone desktop widget, on the local disk or in the GitHub repositories the stone watches (GitHub mode, updated by commit; each watched repo has its own milestones.json). Use when the user finishes work that completes a milestone item in a watched repo, when the user says things like "M3 is done" / "M3 bitti", marks a checklist item as done, pauses or resumes a milestone, asks where their milestones stand, or wants a milestone plan extracted from PROJE.md or the conversation and loaded onto the stone.
+description: Reads and updates the milestones.json file of the Milestone Stone desktop widget, on the local disk or in the GitHub repositories the stone watches (GitHub mode, updated by commit; each watched repo has its own milestones.json). Use when the user finishes work that completes a milestone item in a watched repo, when the user says things like "M3 is done" / "M3 bitti", marks a checklist item as done, pauses or resumes a milestone, asks where their milestones stand, wants a milestone plan extracted from PROJE.md or the conversation and loaded onto the stone, or works in a repository that has a milestones.json the stone does not watch yet.
 ---
 
 # Milestone Stone
@@ -32,7 +32,7 @@ The watched list is `repos` in the user's `%USERPROFILE%\.milestone-stone\config
 ```
 
 1. Find the repository. When you are working in a git repository, it is that one: `git remote get-url origin` gives `owner/name`. Otherwise take it from the user, project notes or memory. Use its branch and path from `config.json` (defaults `main` and `milestones.json`).
-2. Check that the stone watches it: `node scripts/stone.js repos` on the user's computer, or the user's notes. If it is not watched, do not create a plan there on your own: ask whether to start one (see **Extracting a plan**) and tell the user to add `"owner/name"` to `repos` in `config.json` and restart the stone (on their computer you may add it yourself after they agree).
+2. Check that the stone watches it: `node scripts/stone.js repos` on the user's computer, or the user's notes. If it is not watched, see **A plan the stone does not watch yet** below.
 3. Start from the latest commit of that branch: `git pull` in the working copy (stash nothing of the user's; if the working tree has unrelated changes, use a fresh `git clone --depth 1 -b <branch> https://github.com/<repo>` in a temp folder instead).
 4. Do the operation as above, pointing the script at the file in that copy: `MILESTONE_STONE_FILE=<copy>/<path> node scripts/stone.js show | cat | apply <new.json>` (cmd: `set MILESTONE_STONE_FILE=<copy>\<path>` on its own line first).
 5. Commit only that file, directly to that branch (the widget does not see other branches or open pull requests), with a short message such as `stone: seal M2` or `stone: M1 item done`, and push. If you are on a feature branch, make this commit on the watched branch from a separate clone; never mix it into the user's feature commits.
@@ -40,6 +40,14 @@ The watched list is `repos` in the user's `%USERPROFILE%\.milestone-stone\config
 7. Tell the user the stone will show it within the polling interval (a few minutes). Because this commit makes the plan the most recently changed one, the stone also switches to this repository unless the user pinned another.
 
 Without git, with a GitHub API or connector: read the file and its `sha`, apply the same rules, and write the full new content with that `sha`. If GitHub rejects the `sha` as stale, read again and redo the change.
+
+### A plan the stone does not watch yet
+
+When you work in a repository that the stone does not watch:
+- **It has a plan** (`milestones.json`, or the path the user uses): ask once, in one sentence, whether to add it to the stone ("Bu depoda bir milestone planı var ama taş onu izlemiyor. Taşa ekleyeyim mi?"). If they agree and you are on their computer, run `node scripts/stone.js watch owner/name` (add the branch as a third argument when the plan is not on `main`). The running stone picks the change up within a few seconds; no restart. Without access to their computer, tell them to open **Depoları seç…** (Choose repositories…) in the stone's tray menu and tick it. If they say no, do not ask again in this conversation.
+- **It has no plan**: do not create one on your own. Offer to extract one (see **Extracting a plan**), and after they approve it and it is committed, offer to add the repository to the stone as above.
+
+Nobody needs to edit `config.json` by hand any more: the stone's setup window (first start, or **Depoları seç…** in the tray) and `stone.js watch` write it and keep everything else in it.
 
 The widget never writes to GitHub. Ticks the user makes on the stone stay in the stone's local copy of that repository and are never removed by a pull: when your commit arrives, any item already done on the stone stays done. So keep item texts stable when you edit the plan (a renamed item loses its local tick), and when the user tells you an item is done, tick it in the repository too.
 
@@ -112,3 +120,4 @@ Do not touch sealed (`done`) milestones; ask first if the user wants to change o
 - Write `milestones.json` piece by piece; always write the full content atomically.
 - In GitHub mode, commit anything other than the milestones file, or commit to a branch the widget does not read.
 - Write a plan into a repository the stone does not watch without asking.
+- Add a repository to the stone (`stone.js watch`) without the user's yes.

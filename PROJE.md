@@ -23,6 +23,9 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
   - `prefs.js`: bu bilgisayara özel pencere ayarları (`prefs.json`: boyut, konum, üstte tutma, bildirim, ses). `milestones.json`'dan ayrı, çünkü GitHub modunda o dosya depodan gelir.
   - `notify.js`: dışarıdan tamamlanan milestone'u bulur ve motive edici bildirim metnini seçer.
   - `stats.js`: seri (üst üste ilerleme günleri, `activity.json`), tamamlanan iş ve mühür sayısı.
+  - `github-auth.js`: "GitHub ile bağlan" (cihaz kodu akışı, OAuth App), kullanıcının depolarını listeleme, depoda plan var mı bakma, token'ı Windows'un şifrelemesiyle (`safeStorage`) `auth.json`'da saklama.
+  - `setup.html` + `setup-preload.js`: kurulum penceresi (ilk açılışta ve tepsiden "Depoları seç…"). `config.json`'u o yazar; kimse elle düzenlemez.
+  - `i18n.js`: Türkçe ve İngilizce metinler. Tepsi, bildirim, taş ve kurulum penceresi aynı tabloyu kullanır. Dil `prefs.json` içinde (`auto` Windows dilini izler).
   - `assets/`: uygulama simgesi (`icon.svg` kaynak; `icon.ico` tepsi ve ileride .exe için, `icon.png` bildirim için).
 - **Şema**: `SCHEMA.md` ve `milestones.schema.json` (sürüm 1).
 - **Skill v0** (`skills/milestone-stone`): Claude ile konuşurken aynı JSON dosyasını okuyup yazar. "M0 bitti" denince retroyu yürütür ve taşı mühürler; PROJE.md'den ya da konuşmadan plan çıkarabilir. `scripts/stone.js` dosyayı doğrulayıp atomik yazar.
@@ -41,6 +44,9 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 - Mühürleme sesi dosya değil, Web Audio ile üretiliyor (davul, çelik çınlaması, çatlama, kın tıkı, geniş akor ve çanlar); tepsiden kapatılabilir.
 - Taş her açılışta görünür; gizleme yalnızca o oturum için.
 - Birden fazla proje: her proje kendi deposunda kendi `milestones.json`'unu tutar; taş yalnızca `config.json`'daki depoları izler. "En son hareket eden" planın `updatedAt` alanıyla belirlenir (skill ve taş her yazışta ayarlar), ek GitHub isteği gerekmez. Tepsiden bir depo seçilirse taş orada kalır (`prefs.json` içinde `repo`). Tikler depo başına ayrı kopyada durur, birbirine karışmaz.
+- Kurulumda hiçbir dosya elle düzenlenmez: GitHub'a cihaz koduyla bağlanılır (token kopyalanmaz), depolar listeden tiklenir. Varsayılan izin kapsamı boş (yalnızca herkese açık depolar okunur); özel depolar için GitHub OAuth App'lere yalnızca `repo` kapsamını sunduğu için bu kullanıcı açıkça işaretlerse istenir. Taş bu izinle de GitHub'a yazmaz.
+- Planı olmayan depoda taş kendisi dosya oluşturmaz: GitHub'ın "yeni dosya" sayfasını boş planla doldurup açar ya da Claude'a söylenecek cümleyi kopyalar.
+- Skill izlenmeyen bir depoda plan bulursa taşa eklemeyi bir kez sorar; onaylanırsa `stone.js watch` ile ekler, çalışan taş birkaç saniyede görür.
 - Depo etiketi taşın tepesinde küçük bir taş levha: taşla birlikte küçülmez ki her boyutta okunsun; plan açıkken ve kesik sırasında gizlenir.
 
 ## Durum
@@ -57,7 +63,9 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 
 **v0.6 (2026-12-09):** Mühürleme anı "Kesik": samuray taşı ikiye keser, yarılar altın dikişle birleşip sıradaki milestone'a geçer; destansı Web Audio sesi.
 
-**v0.7 (2026-12-09):** Birden fazla proje: `config.json`'da izlenen depo listesi, her depo için ayrı yerel kopya, taş en son hareket eden projeyi gösterir, tepsiden Proje seçimi, taşın tepesinde depo etiketi, başka projede tamamlanan milestone için proje adlı bildirim, geçişte orada mühürlenen taş için kesik. Skill izlenen depoda bitirdiği maddeyi kendisi tikler. Windows'ta henüz denenmedi.
+**v0.7 (2026-12-09):** Birden fazla proje: `config.json`'da izlenen depo listesi, her depo için ayrı yerel kopya, taş en son hareket eden projeyi gösterir, tepsiden Proje seçimi, taşın tepesinde depo etiketi, başka projede tamamlanan milestone için proje adlı bildirim, geçişte orada mühürlenen taş için kesik. Skill izlenen depoda bitirdiği maddeyi kendisi tikler. Windows'ta denendi (2026-12-09).
+
+**v0.8 (2026-12-10):** Kurulum penceresi: GitHub ile cihaz koduyla bağlanma, token Windows'ta şifreli, depoları listeden seçme (tepsiden "Depoları seç…"), planı olmayan depo için GitHub'da boş plan ya da Claude'a çıkarttırma. `config.json` değişince taş yeniden başlamadan yeni listeyi izler. İngilizce arayüz ve tepsiden dil seçimi. Skill izlenmeyen depodaki planı taşa eklemeyi önerir (`stone.js watch`). Windows'ta henüz denenmedi.
 
 ## Yol haritası (öncelik sırasıyla)
 
@@ -67,8 +75,9 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 4. ~~**Windows açılışında otomatik başlatma**~~, tepsi, boyut ve bildirim (v0.4) yapıldı.
 5. ~~**Mühürleme anı**~~, seri ve sayaç (v0.5) yapıldı; samuray kesiği ve yeni ses (v0.6).
 6. ~~**Birden fazla proje**~~ (v0.7).
-7. **Retro geçmişi**: mühürlenmiş taşların notlarını bir arada görmek.
-8. **Paketleme**: electron-builder ile tek bir `.exe` dosyası, böylece başkaları Node kurmadan kullanabilir.
+7. ~~**Kolay kurulum**~~ ve İngilizce (v0.8).
+8. **Paketleme ve skill kurulumu**: electron-builder ile tek bir `.exe`; tepsiden "Claude skill'ini kur" (Claude Code klasörüne kopyalama, claude.ai için zip).
+9. **Retro geçmişi**: mühürlenmiş taşların notlarını bir arada görmek.
 
 ## Claude Projesi için talimat önerisi
 

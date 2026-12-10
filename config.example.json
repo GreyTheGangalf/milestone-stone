@@ -2,6 +2,7 @@
     "source": "github",
     "intervalMinutes": 5,
     "token": "",
+    "oauthClientId": "",
     "repos": [
         "owner/first-project",
         "owner/second-project"

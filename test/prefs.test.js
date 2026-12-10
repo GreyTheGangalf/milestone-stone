@@ -63,3 +63,12 @@ test('a prefs file with a BOM is read', () => {
     fs.writeFileSync(file, '﻿{"scale": 0.75}');
     assert.strictEqual(loadPrefs(file).scale, 0.75);
 });
+test('language is auto, tr or en; setupDone is a boolean', () => {
+    const { normalizePrefs } = require('../prefs');
+    assert.strictEqual(normalizePrefs({}).language, 'auto');
+    assert.strictEqual(normalizePrefs({ language: 'en' }).language, 'en');
+    assert.strictEqual(normalizePrefs({ language: 'de' }).language, 'auto');
+    assert.strictEqual(normalizePrefs({}).setupDone, false);
+    assert.strictEqual(normalizePrefs({ setupDone: 'yes' }).setupDone, false);
+    assert.strictEqual(normalizePrefs({ setupDone: true }).setupDone, true);
+});

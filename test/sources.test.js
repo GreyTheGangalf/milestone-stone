@@ -99,3 +99,55 @@ test('ticks stay with their own repo', () => {
     assert.strictEqual(kept, 0);
     assert.strictEqual(keepLocalTicks(plan(null), a).kept, 1);
 });
+// --- v0.8: setup window and "Connect with GitHub" ---------------------------------
+const { withRepos, watchedNames, readRawConfig, saveRawConfig, emptyPlan } = require('../sources');
+const { parse } = require('../store');
+
+test('the sign-in token is used when config.json and env have none', () => {
+    const file = writeConfig({ source: 'github', repos: ['me/a', { repo: 'me/b', token: 'own' }] });
+    const cfg = loadSources(file, {}, { token: 'signed-in' });
+    assert.deepStrictEqual(cfg.repos.map(r => r.token), ['signed-in', 'own']);
+    assert.strictEqual(loadSources(file, { MILESTONE_STONE_GITHUB_TOKEN: 'env' }, { token: 'signed-in' }).repos[0].token, 'env');
+    const withCfgToken = writeConfig({ source: 'github', token: 'cfg', repos: ['me/a'] });
+    assert.strictEqual(loadSources(withCfgToken, {}, { token: 'signed-in' }).repos[0].token, 'cfg');
+});
+
+test('choosing repositories keeps the rest of config.json and each entry\'s own settings', () => {
+    const raw = { source: 'github', intervalMinutes: 2, token: 't', oauthClientId: 'cid', repos: [{ repo: 'me/a', branch: 'dev', path: 'x.json' }, 'me/b'] };
+    const cfg = withRepos(raw, ['me/c', { repo: 'me/A', branch: 'main' }, { repo: 'me/d', branch: 'master' }, 'bad name', 'me/c']);
+    assert.deepStrictEqual(cfg, {
+        source: 'github', intervalMinutes: 2, token: 't', oauthClientId: 'cid',
+        repos: ['me/c', { repo: 'me/a', branch: 'dev', path: 'x.json' }, { repo: 'me/d', branch: 'master' }]
+    });
+    assert.deepStrictEqual(raw.repos.length, 2, 'the input is not changed');
+    assert.deepStrictEqual(withRepos(raw, []).source, 'local');
+    assert.deepStrictEqual(withRepos({}, ['me/x']), { source: 'github', repos: ['me/x'], intervalMinutes: 5 });
+});
+
+test('the v0.3 "github" block becomes the "repos" list', () => {
+    const raw = { source: 'github', github: { repo: 'me/data', branch: 'dev', intervalMinutes: 3, token: 'tk' } };
+    assert.deepStrictEqual(watchedNames(raw), ['me/data']);
+    const cfg = withRepos(raw, ['me/data', 'me/new']);
+    assert.deepStrictEqual(cfg, { source: 'github', branch: 'dev', intervalMinutes: 3, token: 'tk', repos: ['me/data', 'me/new'] });
+    const loaded = loadSources(writeConfig(cfg), {});
+    assert.deepStrictEqual(loaded.repos.map(r => [r.repo, r.branch, r.token]), [['me/data', 'dev', 'tk'], ['me/new', 'dev', 'tk']]);
+});
+
+test('config.json is written and read back; broken JSON is never overwritten', () => {
+    const file = path.join(tmpDir(), 'sub', 'config.json');
+    assert.deepStrictEqual(readRawConfig(file), {});
+    saveRawConfig(file, withRepos({}, ['me/a']));
+    assert.deepStrictEqual(watchedNames(readRawConfig(file)), ['me/a']);
+    fs.writeFileSync(file, '{ broken');
+    assert.throws(() => readRawConfig(file));
+});
+
+test('the empty plan is valid in both languages', () => {
+    for (const lang of ['tr', 'en']) {
+        const s = parse(JSON.stringify(emptyPlan('app', lang)));
+        assert.strictEqual(s.project, 'app');
+        assert.strictEqual(s.milestones[0].status, 'active');
+        assert.strictEqual(s.milestones[0].items.length, 2);
+    }
+    assert.strictEqual(emptyPlan('app', 'en').milestones[0].title, 'Getting started');
+});

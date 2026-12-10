@@ -54,3 +54,12 @@ test('a stone sealed while another repo was shown is found', () => {
     assert.deepStrictEqual(findNewlySealed(null, next), []);
     assert.deepStrictEqual(findNewlySealed(next, next), []);
 });
+test('notifications and the tooltip in English', () => {
+    const { title, body } = completionMessage({ id: 'M2', title: 'UI' }, () => 0, 'en');
+    assert.strictEqual(title, 'M2 complete: UI');
+    assert.ok(body.endsWith('Click the stone to write your look back and seal it.'));
+    assert.strictEqual(completionMessage({ id: 'M2' }, () => 0, 'en').title, 'M2 complete');
+    assert.strictEqual(progressSummary(state([true, false, false, true]), 'en'), 'Milestone Stone · M0 50%');
+    const s = state([true]); s.current = 2;
+    assert.strictEqual(progressSummary(s, 'en'), 'Milestone Stone · all sealed');
+});

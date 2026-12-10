@@ -1,14 +1,16 @@
 // Milestone Stone — Windows desktop widget (Electron)
-const { app, BrowserWindow, ipcMain, screen, net, powerMonitor, Tray, Menu, Notification, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, net, powerMonitor, Tray, Menu, Notification, nativeImage, shell, clipboard, safeStorage } = require('electron');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { createStore } = require('./store');
 const { createGithubPoller } = require('./remote');
-const { loadSources, cacheFile, readCache, mostRecent, seedFromLegacy, shortName } = require('./sources');
+const { loadSources, cacheFile, readCache, mostRecent, seedFromLegacy, shortName, emptyPlan, readRawConfig, watchedNames, withRepos, saveRawConfig } = require('./sources');
 const { SIZES, SCALE_STEP, clampScale, sizeName, loadPrefs, savePrefs } = require('./prefs');
 const { findNewlyCompleted, findNewlySealed, completionMessage, progressSummary } = require('./notify');
 const { localDay, addDay, loadActivity, saveActivity, madeProgress, summary } = require('./stats');
+const { resolveLanguage, t } = require('./i18n');
+const auth = require('./github-auth');
 
 // The state file lives in a fixed place so the skill can read and write it too:
 // %USERPROFILE%\.milestone-stone\milestones.json
@@ -25,6 +27,10 @@ const TEMPLATE_FILE = path.join(__dirname, 'milestones.json');
 const PREFS_FILE = path.join(DATA_DIR, 'prefs.json');
 // Days with progress, for the streak.
 const ACTIVITY_FILE = path.join(DATA_DIR, 'activity.json');
+// "Connect with GitHub": the token, encrypted for this Windows user (v0.8).
+const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
+// The first copy of a watched repository's plan before it is pulled (v0.8).
+const NEW_PLAN_FILE = path.join(DATA_DIR, 'new-plan.json');
 
 const ICON_DIR = path.join(__dirname, 'assets');
 const TRAY_ICON = path.join(ICON_DIR, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
@@ -51,6 +57,11 @@ let win = null;
 let tray = null;
 let prefs = null;
 let activity = { days: [] };
+let lang = 'tr';                   // language of the texts: 'tr' or 'en' (prefs.language, or the OS)
+let account = null;                // { token, login, scope } after "Connect with GitHub"
+let configText = null;             // config.json as last read, to spot changes made from outside
+let setupWin = null;               // the setup window, while it is open
+let login = null;                  // the device flow in progress: { device, abort }
 let hidden = false;                // hidden to the tray for this run only
 let drag = null;                   // window position when a drag started
 let cardOpen = false;
@@ -67,6 +78,23 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(start);
 }
 
+// The Windows display language(s), most preferred first.
+function systemLanguages() {
+  try { if (app.getPreferredSystemLanguages) { const l = app.getPreferredSystemLanguages(); if (l && l.length) return l; } } catch { }
+  return [app.getLocale()];
+}
+
+// A text in the stone's language (see i18n.js).
+function T(key, params) { return t(lang, key, params); }
+
+function setLanguage(choice) {
+  prefs.language = choice;
+  lang = resolveLanguage(choice, systemLanguages());
+  updatePrefs();
+  sendView();
+  if (setupWin && !setupWin.isDestroyed()) setupWin.webContents.send('setup:lang', lang);
+}
+
 function snapshot(state) {
   return state ? JSON.parse(JSON.stringify(state)) : null;
 }
@@ -81,14 +109,30 @@ function start() {
 
   fs.mkdirSync(DATA_DIR, { recursive: true });
   prefs = loadPrefs(PREFS_FILE);
+  lang = resolveLanguage(prefs.language, systemLanguages());
   activity = loadActivity(ACTIVITY_FILE);
+  account = auth.loadAuth(AUTH_FILE, safeStorage);
   sources = readSources();
   if (sources) active = startingRepo();
-  openStore(active ? cacheFile(REPOS_DIR, active) : DATA_FILE);
+  openStore(active ? cacheFile(REPOS_DIR, active) : DATA_FILE, active);
 
   createWindow();
   createTray();
   startPollers();
+  powerMonitor.on('resume', pollAllNow);
+
+  // config.json can change from outside too: the skill adds a repository it
+  // found a plan in ("stone.js watch"), or the user edits it by hand.
+  fs.watchFile(CONFIG_FILE, { interval: 2000 }, () => {
+    if (readConfigText() !== configText) reloadSources();
+  });
+
+  // First start: open the setup window. Someone who already has a
+  // config.json (v0.3-v0.7) set the stone up by hand and is not asked again.
+  if (!prefs.setupDone) {
+    if (fs.existsSync(CONFIG_FILE)) { prefs.setupDone = true; updatePrefs(); }
+    else openSetup();
+  }
 
   // Right after Windows starts, the screen size and the taskbar may not be
   // settled yet, so the corner moves. Place the stone again when the screen
@@ -103,16 +147,27 @@ function start() {
 // and watches it. Refreshes the stone when the file changes from outside (the
 // skill, a hand edit, a pull from GitHub). The store filters out the widget's
 // own writes and half-written/corrupt files.
-function openStore(file) {
+// `repo` is the watched repository the file belongs to (GitHub mode). Until
+// its plan is pulled, the stone shows a small empty plan named after it.
+function openStore(file, repo = null) {
   if (store) fs.unwatchFile(dataFile);
   dataFile = file;
-  store = createStore({ dataFile, templateFile: TEMPLATE_FILE });
+  let templateFile = TEMPLATE_FILE;
+  if (repo && !fs.existsSync(file)) {
+    try { writeJson(NEW_PLAN_FILE, emptyPlan(shortName(repo), lang)); templateFile = NEW_PLAN_FILE; }
+    catch (e) { console.warn(`[milestone-stone] could not write ${NEW_PLAN_FILE}: ${e.message}`); }
+  }
+  store = createStore({ dataFile, templateFile });
   const state = store.init();
   if (!lastSeen.has(dataFile)) lastSeen.set(dataFile, snapshot(state));
   fs.watchFile(dataFile, { interval: 1000 }, () => {
     if (store.checkExternalChange()) externalChange();
   });
   return state;
+}
+
+function writeJson(file, obj) {
+  fs.writeFileSync(file, JSON.stringify(obj, null, 2), 'utf8');
 }
 
 function createWindow() {
@@ -151,7 +206,7 @@ function openScale() { return Math.max(1, prefs.scale); }
 
 function sendView() {
   if (!win || win.isDestroyed()) return;
-  win.webContents.send('view', { closedScale: CLOSED_SCALE * prefs.scale / openScale(), sound: prefs.sound });
+  win.webContents.send('view', { closedScale: CLOSED_SCALE * prefs.scale / openScale(), sound: prefs.sound, lang });
 }
 
 // The window's bottom right corner is anchored to the bottom right corner of
@@ -302,46 +357,58 @@ function createTray() {
 function updateTrayMenu() {
   if (!tray) return;
   const current = sizeName(prefs.scale);
-  const sizeItem = (name, label) => ({
-    label: `${label} (%${Math.round(SIZES[name] * 100)})`, type: 'radio', checked: current === name,
+  const pct = (scale) => (lang === 'tr' ? `%${Math.round(scale * 100)}` : `${Math.round(scale * 100)}%`);
+  const sizeItem = (name, key) => ({
+    label: `${T(key)} (${pct(SIZES[name])})`, type: 'radio', checked: current === name,
     click: () => setScale(SIZES[name])
   });
-  const sizeMenu = [sizeItem('small', 'Küçük'), sizeItem('medium', 'Orta'), sizeItem('large', 'Büyük')];
-  if (!current) sizeMenu.push({ label: `Özel (%${Math.round(prefs.scale * 100)})`, type: 'radio', checked: true, enabled: false });
-  sizeMenu.push({ type: 'separator' }, { label: 'İnce ayar: taşın üstünde Ctrl + fare tekerleği', enabled: false });
+  const sizeMenu = [sizeItem('small', 'tray.small'), sizeItem('medium', 'tray.medium'), sizeItem('large', 'tray.large')];
+  if (!current) sizeMenu.push({ label: `${T('tray.custom')} (${pct(prefs.scale)})`, type: 'radio', checked: true, enabled: false });
+  sizeMenu.push({ type: 'separator' }, { label: T('tray.fineTune'), enabled: false });
+
+  const langItem = (choice, label) => ({ label, type: 'radio', checked: prefs.language === choice, click: () => setLanguage(choice) });
 
   const template = [
-    { label: hidden ? 'Taşı göster' : 'Taşı gizle', click: () => (hidden ? showStone() : hideStone()) },
+    { label: hidden ? T('tray.show') : T('tray.hide'), click: () => (hidden ? showStone() : hideStone()) },
     ...projectMenu(),
-    { label: 'Boyut', submenu: sizeMenu },
-    { label: 'Köşeye geri al', enabled: !!prefs.position, click: resetPosition },
-    { label: 'Her zaman üstte tut', type: 'checkbox', checked: prefs.alwaysOnTop, click: (i) => setAlwaysOnTop(i.checked) },
-    { label: 'Windows açılınca başlat', type: 'checkbox', checked: opensAtLogin(), click: (i) => setOpenAtLogin(i.checked) },
+    { label: account || sources ? T('tray.repos') : T('tray.connect'), click: openSetup },
+    { type: 'separator' },
+    { label: T('tray.size'), submenu: sizeMenu },
+    { label: T('tray.resetPosition'), enabled: !!prefs.position, click: resetPosition },
+    { label: T('tray.alwaysOnTop'), type: 'checkbox', checked: prefs.alwaysOnTop, click: (i) => setAlwaysOnTop(i.checked) },
+    { label: T('tray.openAtLogin'), type: 'checkbox', checked: opensAtLogin(), click: (i) => setOpenAtLogin(i.checked) },
+    {
+      label: T('tray.language'), submenu: [
+        langItem('auto', T('tray.langAuto')), { type: 'separator' },
+        langItem('tr', 'Türkçe'), langItem('en', 'English')
+      ]
+    },
     { type: 'separator' },
     {
-      label: 'Tamamlanınca bildirim gönder', type: 'checkbox', checked: prefs.notifications,
+      label: T('tray.notifications'), type: 'checkbox', checked: prefs.notifications,
       click: (i) => { prefs.notifications = i.checked; updatePrefs(); }
     },
     {
-      label: 'Mühürlerken ses çal', type: 'checkbox', checked: prefs.sound,
+      label: T('tray.sound'), type: 'checkbox', checked: prefs.sound,
       click: (i) => { prefs.sound = i.checked; updatePrefs(); sendView(); }
     },
     {
-      label: 'Dene', submenu: [
-        { label: 'Bildirim', click: () => showCompletion(sampleMilestone(), true) },
-        { label: 'Mühürleme anı', click: () => { showStone(); notifyRenderer('play-seal'); } }
+      label: T('tray.try'), submenu: [
+        { label: T('tray.tryNotification'), click: () => showCompletion(sampleMilestone(), true) },
+        { label: T('tray.trySeal'), click: () => { showStone(); notifyRenderer('play-seal'); } }
       ]
     }
   ];
-  if (pollers.size) template.push({ label: "GitHub'dan şimdi çek", click: pollAllNow });
-  template.push({ type: 'separator' }, { label: 'Taşı kapat', click: quit });
+  if (pollers.size) template.push({ label: T('tray.pullNow'), click: pollAllNow });
+  if (account) template.push({ label: T('tray.disconnect', { login: account.login || 'GitHub' }), click: disconnect });
+  template.push({ type: 'separator' }, { label: T('tray.quit'), click: quit });
 
   tray.setContextMenu(Menu.buildFromTemplate(template));
   const state = store.read();
   const { streak } = summary(state, activity);
   const where = active ? ` · ${shortName(active)}` : '';
   // Windows cuts tray tooltips at 127 characters.
-  tray.setToolTip((progressSummary(state) + where + (streak > 1 ? ` · ${streak} gündür ilerliyor` : '')).slice(0, 127));
+  tray.setToolTip((progressSummary(state, lang) + where + (streak > 1 ? ` · ${T('tray.streak', { n: streak })}` : '')).slice(0, 127));
 }
 
 // "Proje" in the tray menu: follow the most recent change, or keep one repository.
@@ -349,18 +416,19 @@ function projectMenu() {
   if (!sources) return [];
   const pinned = prefs.repo && sources.repos.some(r => r.key === prefs.repo) ? prefs.repo : null;
   const items = [{
-    label: 'Otomatik: en son hareket eden', type: 'radio', checked: !pinned,
+    label: T('tray.auto'), type: 'radio', checked: !pinned,
     click: () => { prefs.repo = null; updatePrefs(); followMostRecent(); }
   }, { type: 'separator' }];
+  const prefix = `${T('appName')} · `;
   for (const r of sources.repos) {
     const s = readCache(cacheFile(REPOS_DIR, r));
     items.push({
-      label: `${r.repo}${s ? '  ·  ' + progressSummary(s).replace(/^Milestone Taşı · /, '') : '  ·  henüz çekilmedi'}`,
+      label: `${r.repo}  ·  ${s ? progressSummary(s, lang).slice(prefix.length) : T('tray.notPulled')}`,
       type: 'radio', checked: pinned === r.key, enabled: !!s || r === active,
       click: () => { prefs.repo = r.key; updatePrefs(); switchTo(r); }
     });
   }
-  return [{ label: `Proje: ${active ? shortName(active) : '-'}`, submenu: items }];
+  return [{ label: T('tray.project', { name: active ? shortName(active) : '-' }), submenu: items }];
 }
 
 function quit() {
@@ -411,7 +479,7 @@ function sampleMilestone() {
 function showCompletion(m, force = false, source = null) {
   if (!Notification.isSupported()) { console.warn('[milestone-stone] notifications are not supported here'); return; }
   if (!force && !prefs.notifications) return;
-  const msg = completionMessage(m);
+  const msg = completionMessage(m, Math.random, lang);
   const title = source && sources && sources.repos.length > 1 ? `${shortName(source)} · ${msg.title}` : msg.title;
   const n = new Notification({ title, body: msg.body, icon: NOTIFY_ICON, silent: false });
   liveNotifications.add(n);
@@ -438,8 +506,13 @@ function showCompletion(m, force = false, source = null) {
 // them (see keepLocalTicks in remote.js).
 // A private repository needs a token in config.json (see README).
 function readSources() {
-  try { return loadSources(CONFIG_FILE); }
+  configText = readConfigText();
+  try { return loadSources(CONFIG_FILE, process.env, { token: account ? account.token : '' }); }
   catch (e) { console.warn(`[milestone-stone] ${CONFIG_FILE} ignored, staying in local mode: ${e.message}`); return null; }
+}
+
+function readConfigText() {
+  try { return fs.readFileSync(CONFIG_FILE, 'utf8'); } catch { return null; }
 }
 
 function cacheStates() {
@@ -454,11 +527,18 @@ function cacheStates() {
 // first repository's copy.
 function startingRepo() {
   const first = sources.repos[0];
-  if (seedFromLegacy(DATA_FILE, cacheFile(REPOS_DIR, first))) {
+  // Only for the v0.3 config ("github": {...}). A new user who connects in the
+  // setup window starts from the repositories' own plans, not the local one.
+  if (hasLegacyConfig() && seedFromLegacy(DATA_FILE, cacheFile(REPOS_DIR, first))) {
     console.log(`[milestone-stone] moved the plan in ${DATA_FILE} to the copy of ${first.repo}`);
   }
   const pinned = sources.repos.find(r => r.key === prefs.repo);
   return pinned || mostRecent(sources.repos, cacheStates()) || first;
+}
+
+function hasLegacyConfig() {
+  try { const raw = readRawConfig(CONFIG_FILE); return !!(raw.github && raw.github.repo && !Array.isArray(raw.repos)); }
+  catch { return false; }
 }
 
 function startPollers() {
@@ -481,7 +561,32 @@ function startPollers() {
     console.log(`[milestone-stone] GitHub mode: ${r.repo}/${r.path} (${r.branch}), every ${r.intervalMinutes} min`
       + (r.token ? ', with token' : ''));
   });
-  powerMonitor.on('resume', pollAllNow);
+  updateTrayMenu();
+}
+
+function stopPollers() {
+  for (const p of pollers.values()) p.stop();
+  pollers.clear();
+}
+
+// config.json or the GitHub sign-in changed: watch the new list of
+// repositories without restarting the app. The stone stays on the repository
+// it shows if that one is still watched.
+function reloadSources() {
+  stopPollers();
+  const shownKey = active ? active.key : null;
+  sources = readSources();
+  if (sources) {
+    active = sources.repos.find(r => r.key === shownKey) || startingRepo();
+    if (!shownKey || active.key !== shownKey) openStore(cacheFile(REPOS_DIR, active), active);
+  } else {
+    active = null;
+    if (dataFile !== DATA_FILE) openStore(DATA_FILE);
+  }
+  console.log(`[milestone-stone] ${sources ? sources.repos.length + ' repositories' : 'local mode'} after a config change`);
+  sendSource(true);
+  notifyRenderer('stats-changed');
+  startPollers();
   updateTrayMenu();
 }
 
@@ -525,7 +630,7 @@ function switchTo(r) {
   const file = cacheFile(REPOS_DIR, r);
   const before = lastSeen.get(file);
   active = r;
-  const state = openStore(file);
+  const state = openStore(file, r);
   const sealed = findNewlySealed(before, state);
   if (before && prefs.notifications) for (const m of findNewlyCompleted(before, state)) showCompletion(m, false, r);
   if (before) recordProgress(before, state);
@@ -550,6 +655,156 @@ function sendSource(reload) {
 function notifyRenderer(channel, data) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, data);
 }
+
+// --- Setup window: connect with GitHub, choose repositories (v0.8) ------------
+// Opens on the first start and from the tray. Nothing here needs config.json
+// to be edited by hand: the window writes it (keeping what is already there)
+// and the stone picks up the new list right away.
+function openSetup() {
+  if (setupWin && !setupWin.isDestroyed()) { setupWin.show(); setupWin.focus(); return; }
+  setupWin = new BrowserWindow({
+    width: 560, height: 680, minWidth: 460, minHeight: 520,
+    title: T('setup.title'), icon: NOTIFY_ICON, autoHideMenuBar: true, show: false,
+    backgroundColor: '#1c1a17',
+    webPreferences: { preload: path.join(__dirname, 'setup-preload.js'), contextIsolation: true }
+  });
+  setupWin.loadFile('setup.html');
+  setupWin.once('ready-to-show', () => setupWin.show());
+  // Links in the page open in the browser, never inside the app.
+  setupWin.webContents.setWindowOpenHandler(({ url }) => { openLink(url); return { action: 'deny' }; });
+  setupWin.on('closed', () => {
+    setupWin = null;
+    cancelLogin();
+    // Closing the window once counts as done: it does not open again on
+    // the next start. The tray menu can always open it.
+    if (!prefs.setupDone) { prefs.setupDone = true; updatePrefs(); }
+  });
+}
+
+function sendSetup(channel, data) {
+  if (setupWin && !setupWin.isDestroyed()) setupWin.webContents.send(channel, data);
+}
+
+function openLink(url) {
+  if (/^https:\/\/github\.com\//.test(url)) shell.openExternal(url);
+}
+
+// The token used to list repositories: the one from "Connect with GitHub",
+// otherwise one the user put in config.json or the env variable (v0.3-v0.7).
+function listingToken() {
+  if (account) return account.token;
+  if (process.env.MILESTONE_STONE_GITHUB_TOKEN) return process.env.MILESTONE_STONE_GITHUB_TOKEN;
+  try { const raw = readRawConfig(CONFIG_FILE); return (typeof raw.token === 'string' && raw.token.trim()) || (raw.github && raw.github.token) || ''; }
+  catch { return ''; }
+}
+
+function rawConfigOrEmpty() {
+  try { return readRawConfig(CONFIG_FILE); } catch { return {}; }
+}
+
+function cancelLogin() {
+  if (login) { login.abort.abort(); login = null; }
+}
+
+function disconnect() {
+  cancelLogin();
+  auth.clearAuth(AUTH_FILE);
+  account = null;
+  sendSetup('setup:auth', { ok: false, code: 'signedOut' });
+  reloadSources();
+}
+
+ipcMain.handle('setup:info', () => ({
+  lang,
+  language: prefs.language,
+  login: account ? account.login : '',
+  scope: account ? account.scope : '',
+  canList: !!listingToken(),
+  clientId: !!auth.clientIdFrom(rawConfigOrEmpty()),
+  watched: watchedNames(rawConfigOrEmpty())
+}));
+
+ipcMain.handle('setup:language', (_e, choice) => { setLanguage(choice); return lang; });
+
+// Starts the device flow: asks GitHub for a code, puts it on the clipboard and
+// opens github.com/login/device. Waiting for the approval goes on in the
+// background and ends with a 'setup:auth' message to the window.
+ipcMain.handle('setup:connect', async (_e, includePrivate) => {
+  cancelLogin();
+  const clientId = auth.clientIdFrom(rawConfigOrEmpty());
+  if (!clientId) return { error: 'noClientId' };
+  let device;
+  try { device = await auth.requestDeviceCode({ clientId, scope: auth.scopeFor(!!includePrivate), fetch: net.fetch }); }
+  catch (e) { return { error: 'failed', message: e.message }; }
+  const abort = new AbortController();
+  login = { device, abort };
+  clipboard.writeText(device.userCode);
+  openLink(device.verificationUri);
+  auth.pollForToken({ clientId, device, fetch: net.fetch, signal: abort.signal })
+    .then(async ({ token, scope }) => {
+      if (login && login.abort === abort) login = null;
+      let name = '';
+      try { name = await auth.getLogin({ token, fetch: net.fetch }); } catch { }
+      account = { token, login: name, scope };
+      try { auth.saveAuth(AUTH_FILE, account, safeStorage); }
+      catch (e) { console.warn(`[milestone-stone] the GitHub sign-in is kept for this run only: ${e.message}`); }
+      sendSetup('setup:auth', { ok: true, login: name, scope });
+      reloadSources();   // the pollers use the new token
+    })
+    .catch(e => {
+      if (login && login.abort === abort) login = null;
+      if (e.code !== 'cancelled') sendSetup('setup:auth', { ok: false, code: e.code || 'failed', message: e.message });
+    });
+  return { userCode: device.userCode, verificationUri: device.verificationUri, expiresIn: device.expiresIn };
+});
+
+ipcMain.handle('setup:reopen', () => {
+  if (!login) return false;
+  clipboard.writeText(login.device.userCode);
+  openLink(login.device.verificationUri);
+  return true;
+});
+ipcMain.on('setup:cancel', cancelLogin);
+
+ipcMain.handle('setup:repos', async () => {
+  const token = listingToken();
+  if (!token) return { error: 'noToken' };
+  try { return { repos: await auth.listRepos({ token, fetch: net.fetch }) }; }
+  catch (e) { return { error: e.code === 'unauthorized' ? 'unauthorized' : 'failed', message: e.message }; }
+});
+
+// Whether a repository has a plan. A repository already watched is checked on
+// the branch and path it is watched with.
+ipcMain.handle('setup:has-plan', (_e, repo, branch) => {
+  const watched = sources && sources.repos.find(r => r.repo.toLowerCase() === String(repo).toLowerCase());
+  return auth.hasPlan({
+    token: listingToken(), repo, fetch: net.fetch,
+    branch: watched ? watched.branch : branch || 'main',
+    path: watched ? watched.path : 'milestones.json'
+  });
+});
+
+ipcMain.on('setup:create-plan', (_e, repo, branch) => {
+  const plan = emptyPlan(String(repo).split('/')[1], lang);
+  openLink(auth.newPlanUrl(repo, branch || 'main', JSON.stringify(plan, null, 2) + '\n'));
+});
+ipcMain.on('setup:copy', (_e, text) => clipboard.writeText(String(text)));
+ipcMain.on('setup:open', (_e, url) => openLink(String(url)));
+
+ipcMain.handle('setup:save', (_e, names) => {
+  let raw;
+  try { raw = readRawConfig(CONFIG_FILE); }
+  catch (e) { return { ok: false, message: `config.json: ${e.message}` }; }
+  try { saveRawConfig(CONFIG_FILE, withRepos(raw, Array.isArray(names) ? names : [])); }
+  catch (e) { return { ok: false, message: e.message }; }
+  prefs.setupDone = true;
+  updatePrefs();
+  reloadSources();
+  return { ok: true };
+});
+
+ipcMain.handle('setup:disconnect', () => { disconnect(); return true; });
+ipcMain.on('setup:close', () => { if (setupWin && !setupWin.isDestroyed()) setupWin.close(); });
 
 ipcMain.handle('load', () => store.read());
 ipcMain.handle('stats', () => summary(store.read(), activity));
@@ -595,6 +850,8 @@ ipcMain.on('quit', quit);
 app.on('window-all-closed', () => { });
 app.on('before-quit', () => {
   app.isQuitting = true;
-  for (const p of pollers.values()) p.stop();
+  stopPollers();
+  cancelLogin();
   fs.unwatchFile(dataFile);
+  fs.unwatchFile(CONFIG_FILE);
 });
