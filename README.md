@@ -154,3 +154,7 @@ Skill dosyayı `scripts/stone.js` ile doğrulayıp atomik yazar, bu yüzden Node
 ```
 npm test
 ```
+
+## Lisans
+
+MIT. Ayrıntı için [LICENSE](LICENSE).
