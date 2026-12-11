@@ -1,5 +1,7 @@
 # Milestone Taşı (v0.8)
 
+[English](README.md)
+
 Masaüstünün sağ alt köşesinde duran küçük bir taş. Ortasındaki yuvarlakta aktif milestone'un numarası yazar.
 
 ## Kurulum (Windows)
