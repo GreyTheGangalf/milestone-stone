@@ -137,7 +137,7 @@ function createGithubPoller({ config, dataFile, fetch = globalThis.fetch, log = 
 
     function failed(message) {
         failures++;
-        log(`[milestone-stone] GitHub pull failed, keeping the last state: ${message}`);
+        log(`[milestone-stone] ${config.repo}: GitHub pull failed, keeping the last state: ${message}`);
         return 'error';
     }
 
@@ -152,7 +152,10 @@ function createGithubPoller({ config, dataFile, fetch = globalThis.fetch, log = 
         if (config.token) headers.Authorization = `Bearer ${config.token}`;
 
         let res;
-        try { res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) }); }
+        // no-store: the ETag above is the only cache. The browser cache must not
+        // answer, because the setup window asks the same URL for the file's
+        // metadata (JSON, not the raw file) and that answer would come back here.
+        try { res = await fetch(url, { headers, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) }); }
         catch (e) { return failed(`network error: ${e.message}`); }
 
         if (res.headers.get('x-ratelimit-remaining') === '0') {
@@ -171,7 +174,7 @@ function createGithubPoller({ config, dataFile, fetch = globalThis.fetch, log = 
         let remote;
         try { remote = parse(text); }
         catch (e) {
-            log(`[milestone-stone] the file on GitHub was not applied, ${e.message}`);
+            log(`[milestone-stone] ${config.repo}: the file on GitHub was not applied, ${e.message}`);
             return 'invalid';
         }
         if (text === lastRemoteText) return 'unchanged';
@@ -183,7 +186,7 @@ function createGithubPoller({ config, dataFile, fetch = globalThis.fetch, log = 
         const { state, kept } = keepLocalTicks(remote, local);
         const merged = kept ? JSON.stringify(state, null, 2) : text;
         if (localText === merged) return 'unchanged';
-        if (kept) log(`[milestone-stone] kept ${kept} local tick(s) or seal(s) that the GitHub copy does not have yet`);
+        if (kept) log(`[milestone-stone] ${config.repo}: kept ${kept} local tick(s) or seal(s) that the GitHub copy does not have yet`);
         atomicWrite(dataFile, merged);
         onUpdate();
         return 'updated';

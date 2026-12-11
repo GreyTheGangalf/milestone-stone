@@ -1,156 +1,171 @@
-# Milestone Taşı (v0.8)
+# Milestone Stone
 
-Masaüstünün sağ alt köşesinde duran küçük bir taş. Ortasındaki yuvarlakta aktif milestone'un numarası yazar.
+A small stone that sits in the corner of your Windows desktop and keeps your project's current milestone in view. The number in its middle is the milestone you are on, and the ring around it fills as you finish its items. When every item is done you seal the stone, and it moves on to the next milestone.
 
-## Kurulum (Windows)
+The plan is a plain `milestones.json` file. It can live in each project's GitHub repository, so the stone, you and Claude all work from the same plan.
 
-1. Node.js yüklü değilse https://nodejs.org adresinden LTS sürümünü kur.
-2. Bu klasörde bir terminal aç (klasörde boş bir yere Shift + sağ tık, "Terminalde aç"):
+[Türkçe kılavuz](README.tr.md)
+
+## Features
+
+- **Always in view, never in the way.** A small stone in the bottom-right corner. Click it to flip it over and read the plan, drag it anywhere, or hide it to the tray.
+- **Several projects.** Watch any number of GitHub repositories. The stone shows the one with the latest activity, or the one you pick from the tray.
+- **Works with Claude.** The included Claude skill reads and updates the same plan: "M1 is done", "extract a milestone plan from the README". Claude never seals a stone without asking.
+- **A moment for finishing.** Sealing plays a short animation with a sound made by the app itself (no audio files).
+- **Streak and stats.** Days in a row with progress, items done, stones sealed.
+- **Notifications.** A Windows notification when a milestone is completed elsewhere (by Claude, on GitHub, or by editing the file).
+- **English and Turkish.** Follows the Windows language, or pick one from the tray.
+
+## Requirements
+
+- Windows 10 or 11
+- [Node.js](https://nodejs.org) (LTS)
+- A GitHub account, if you want the plans to come from your repositories. Without one the stone works on a local file.
+
+## Install
+
+There is no installer yet. Download or clone this repository, open a terminal in its folder and run:
 
 ```
 npm install
 npm start
 ```
 
-İlk açılışta küçük bir **kurulum penceresi** çıkar: **GitHub ile bağlan**'a bas, açılan GitHub sayfasına panodaki kodu yapıştırıp onayla, sonra taşın izleyeceği depoları listeden tikle ve **Kaydet**. Hiçbir dosyayı elle düzenlemen gerekmez. GitHub kullanmak istemiyorsan **Şimdilik GitHub olmadan kullan** de; taş yerel dosyayla çalışır, pencereyi sonra tepsiden açabilirsin.
+To start the stone with Windows, use **Start with Windows** in the tray menu. It starts the copy in this folder, so turn the option off and on again if you move the folder.
 
-The stone also speaks English: it follows the Windows language, and the tray menu has **Dil / Language**.
+## First start
 
+A setup window opens the first time:
 
+1. **Connect with GitHub.** The app copies a short code to the clipboard and opens `github.com/login/device`. Paste the code and approve. Leave **Also show my private repositories** unticked if your repositories are public: then the stone asks GitHub for no permissions at all.
+2. **Tick the repositories the stone should watch.** Each one shows whether it has a plan (`milestones.json` in the repository root). A repository without one offers two buttons:
+   - **Create an empty plan on GitHub** opens GitHub's new-file page with a starter plan. You only press "Commit".
+   - **Copy what to tell Claude** copies a sentence to paste to Claude, which then writes a real plan from your project's README or notes and commits it.
+3. **Save and send to the stone.** The stone pulls the plans within a few seconds.
 
+You can open this window again from the tray (**Choose repositories…**). If you prefer not to use GitHub, choose **Use without GitHub for now**.
 
-## Kullanım
+## Using the stone
 
-- **Taşa tıkla:** taş büyür, arkası döner ve milestone planı görünür. Plan taş ne kadar küçük olursa olsun en az %100 boyutta açılır, yazılar okunur kalır.
-- **Taşı basılı tutup sürükle:** taşı ekranda istediğin yere bırak. Yeri hatırlanır. Tepsi menüsündeki **Köşeye geri al** ile sağ alt köşeye döner. Taş bir kenara çok yakınsa plan açılırken ekrana sığsın diye bir anlığına içeri kayar, kapanınca yerine döner.
-- **+ / −:** maddeyi tamamlandı ya da tamamlanmadı olarak işaretler. Yuvarlağın etrafındaki halka ilerledikçe dolar.
-- **‹ ›:** diğer taşlara bakmanı sağlar.
-- **Duraklat / Devam et:** taşı duraklatır. Duraklatılan taş grileşir.
-- Bütün maddeler + olunca **geriye bakış** kutusu ve **Mühürle** düğmesi çıkar. Mühürleme anında taşın yanında bir samuray belirir, tek bir çapraz çekişle taşı ikiye keser, yarılar kesik boyunca ayrılır; kılıç kınına girince yarılar altın bir dikişle birleşir ve taş sıradaki milestone'a geçer (parlama, ışık dalgaları, kıvılcımlar). Davul, çelik çınlaması, taş çatlaması, kın tıkı ve geniş bir akorla biten ses Web Audio ile üretilir. Skill ya da GitHub taşı mühürlerse de aynısı olur.
-- Planın altındaki satır ilerlemeni sayar: kaç gün üst üste ilerlediğin (en az bir maddeyi tamamladığın günler), toplam kaç iş tamamladığın ve kaç taş mühürlediğin. Bugün henüz ilerleme olmaması seriyi bozmaz; gün bitene kadar dünkü seri sayılır.
-- Aktif taşta 5 gün boyunca ilerleme olmazsa halka yavaşça nabız gibi atmaya başlar.
-- **Depo etiketi:** GitHub modunda taşın tepesindeki küçük levha taşın hangi depoyu gösterdiğini yazar (açık planın başında `sahip/ad` olarak da görünür).
-- **↺:** taşı geri çevirir. **taşı gizle:** taşı ekrandan kaldırır, uygulama tepside çalışmaya devam eder. Uygulama bir sonraki açılışta taşı yine gösterir.
+| Action | What it does |
+|---|---|
+| Click the stone | Flips it over and shows the plan |
+| Hold and drag | Moves the stone; the place is remembered |
+| **+ / −** | Marks an item done or not done |
+| **‹ ›** | Looks at the other milestones |
+| **Pause / Resume** | Pauses the milestone; a paused stone turns grey |
+| **Seal** | Appears when every item is done; write a short look-back and seal |
+| **↺** | Turns the stone back |
+| **hide the stone** | Hides it; the app keeps running in the tray |
 
-## Tepsi menüsü
+If a milestone has no progress for 5 days, the ring starts to pulse slowly (change it with `settings.staleDays` in the plan).
 
-Taş açıkken görev çubuğunda, saatin yanındaki gizli simgeler (^) arasında taş simgesi durur. Simgeye sol tıklayınca taş öne gelir. Sağ tıklayınca menü açılır:
+### Tray menu
 
-- **Taşı göster / gizle**
-- **Proje** (yalnızca GitHub modunda): **Otomatik: en son hareket eden** seçiliyken taş, planı en son değişen depoyu gösterir (Claude bir maddeyi tiklediğinde ya da sen taşta tiklediğinde). Listeden bir depo seçersen taş o depoda kalır; her deponun yanında aktif milestone'u ve yüzdesi yazar.
-- **Depoları seç…** (bağlı değilsen **GitHub ile bağlan…**): kurulum penceresini açar. Depo ekleyip çıkarırsın, taş yeniden başlamadan yeni listeyi izler.
-- **Boyut:** Küçük (%75), Orta (%100), Büyük (%130). İnce ayar için farenin imleci taşın üstündeyken **Ctrl + fare tekerleği** (%50 ile %200 arası, %5 adımlarla).
-- **Köşeye geri al:** sürüklenmiş taşı sağ alt köşeye döndürür.
-- **Her zaman üstte tut:** kapalıyken (varsayılan) taş masaüstünde durur ve açtığın pencerelerin arkasında kalır. Görmek istediğinde simgeye tıkla.
-- **Windows açılınca başlat**
-- **Dil / Language:** Sistem dili, Türkçe ya da English. Tepsi, taş, bildirimler ve kurulum penceresi hemen değişir.
-- **Tamamlanınca bildirim gönder:** taş bir milestone'un bütün maddelerinin tamamlandığını dışarıdan öğrendiğinde (skill, GitHub ya da dosyayı elle düzenleme) motive edici bir Windows bildirimi gönderir. Bildirime tıklayınca taş açılır ve mühürlemeye hazır olur. Taşın üstünde kendin tiklediğinde bildirim gelmez, çünkü Mühürle düğmesi zaten çıkar.
-- **Mühürlerken ses çal:** mühürleme sesini açar ya da kapatır.
-- **Dene → Bildirim / Mühürleme anı:** ikisini de gerçek bir milestone'u bitirmeden görmek için.
-- **GitHub'dan şimdi çek** (yalnızca GitHub modunda, bütün depolar)
-- **GitHub bağlantısını kes** (bağlıysan): bu bilgisayardaki token'ı siler. GitHub'daki izni tamamen kaldırmak için GitHub'da **Settings → Applications → Authorized OAuth Apps** sayfasından "Milestone Stone"u kaldır.
-- **Taşı kapat:** uygulamadan çıkar.
+Right-click the stone icon next to the clock (it may be under the **^** arrow):
 
-Bu ayarlar ve taşın yeri `%USERPROFILE%\.milestone-stone\prefs.json` dosyasında saklanır. Seri için ilerleme yapılan günler `activity.json` dosyasında tutulur. `milestones.json` içindeki eski `settings.alwaysOnTop` ayarı artık kullanılmıyor.
+- **Show / Hide the stone**
+- **Project**: *Automatic: latest activity*, or keep the stone on one repository
+- **Choose repositories…** / **Connect with GitHub…**
+- **Size**: Small, Medium, Large. For fine steps, hold **Ctrl** and turn the mouse wheel over the stone.
+- **Back to the corner**, **Always on top**, **Start with Windows**
+- **Dil / Language**
+- **Notify when a milestone is complete**, **Play a sound when sealing**
+- **Try**: see the notification or the sealing moment without finishing a milestone
+- **Pull from GitHub now**
+- **Disconnect GitHub**, **Quit the stone**
 
-`npm start` ile çalışırken **Windows açılınca başlat**, bu klasördeki Electron'u başlatır; klasörü taşırsan seçeneği kapatıp yeniden aç.
+## The plan
 
-**Bildirim gelmiyorsa:** Windows ayarlarında bildirimlerin ve "Rahatsız etmeyin" modunun durumuna bak. `npm start` ile çalışırken bildirim yine de gelmezse `node_modules\electron\dist\electron.exe` dosyasına sağ tıklayıp "Başlat'a sabitle" de; Windows bazı sürümlerde bildirim için Başlat menüsünde bir kayıt istiyor.
+A plan is a list of milestones (`M0`, `M1`, …), each with a title and the items that define "done":
 
-## Veri
-
-Durum şu dosyada tutulur: `%USERPROFILE%\.milestone-stone\milestones.json`
-
-İlk açılışta bu klasördeki `milestones.json` dosyası oraya kopyalanır. Dosyayı elle düzenleyebilirsin; taş değişikliği birkaç saniye içinde görür. Dosyanın biçimi [SCHEMA.md](SCHEMA.md) dosyasında.
-
-Dosya bozulursa ya da yarım kaydedilirse taş çökmez, son geçerli hali göstermeye devam eder. Açılışta bozuk bulunan dosya `milestones.json.corrupt-<zaman>` adıyla kenara alınır ve `milestones.json.bak` yedeğinden devam edilir.
-
-Ayarlar (`settings`):
-- `staleDays`: halkanın kaç gün ilerleme olmayınca nabız atmaya başlayacağı.
-
-Pencereyle ilgili ayarlar (boyut, üstte tutma) tepsi menüsünde.
-
-## GitHub modu (birden fazla proje)
-
-Her projenin kendi deposunda kendi `milestones.json` dosyası durur. Claude işi bitirince o depodaki dosyayı commit'le günceller, taş da izlediği depoları birkaç dakikada bir çeker. Taş en son hareket eden projeyi gösterir; tepsiden başka bir projeye geçebilirsin.
-
-### Kolay yol: kurulum penceresi (v0.8)
-
-1. Tepsiden **GitHub ile bağlan…** (ilk açılışta pencere kendiliğinden çıkar).
-2. Depoların herkese açıksa "Özel depolarımı da göster" kutusunu boş bırak: taş hiçbir izin istemez, yalnızca herkese açık depoları okur. Özel depoların varsa kutuyu işaretle; GitHub, OAuth uygulamalarına özel depoları okumak için yalnızca tam depo erişimi (`repo`) sunuyor. Taş bu izinle de GitHub'a hiçbir şey yazmaz.
-3. **GitHub ile bağlan**'a bas. Kod panoya kopyalanır ve `github.com/login/device` açılır. Kodu yapıştır, onayla. Pencere kendiliğinden depo listesine geçer.
-4. İzlenecek depoları tikle. Yanlarında "plan var" ya da "plan yok" yazar. Planı olmayan bir depo için iki düğme çıkar:
-   - **Boş planı GitHub'da oluştur:** GitHub'ın yeni dosya sayfası, içinde boş bir `milestones.json` ile açılır; yalnızca "Commit" demen yeter.
-   - **Claude'a söyleyeceğini kopyala:** Claude'a yapıştıracağın cümleyi panoya koyar (PROJE.md'den plan çıkarıp commit'lemesi için).
-5. **Kaydet ve taşa gönder.** Taş birkaç saniye içinde depoları çekmeye başlar.
-
-Token `%USERPROFILE%\.milestone-stone\auth.json` içinde Windows'un kendi şifrelemesiyle (yalnızca senin Windows hesabın açabilir) saklanır. Bağlıyken GitHub saatte 5000 istek izin verir, yani depo sayısı sınırı pratikte kalkar.
-
-Planı henüz çekilmemiş ya da hiç olmayan bir depoda taş, deponun adını taşıyan küçük bir "Başlangıç" planı gösterir; gerçek plan gelince onun yerini alır.
-
-### GitHub uygulaması (bir kerelik, geliştirici için)
-
-"GitHub ile bağlan" düğmesi bir GitHub OAuth App'e ihtiyaç duyar. Bunu taşı dağıtan kişi bir kez yapar; kullanıcılar yapmaz.
-
-1. GitHub'da **Settings → Developer settings → OAuth Apps → New OAuth App**.
-2. **Application name:** `Milestone Stone`. **Homepage URL:** depo adresi (örneğin `https://github.com/GreyTheGangalf/milestone-stone`). **Authorization callback URL:** aynı adres (cihaz akışında kullanılmaz ama alan zorunlu).
-3. **Enable Device Flow** kutusunu işaretle ve **Register application**.
-4. Açılan sayfadaki **Client ID**'yi kopyala. Client secret oluşturma; gerekmiyor.
-5. Client ID'yi `github-auth.js` içindeki `DEFAULT_CLIENT_ID` değerine yaz. Client ID gizli değildir, depoya girebilir. Denemek için kod değiştirmeden `config.json` içine `"oauthClientId": "..."` yazabilir ya da `setx MILESTONE_STONE_CLIENT_ID "..."` kullanabilirsin.
-
-### Elle kurulum (eski yol, hâlâ çalışır)
-
-1. `config.example.json` dosyasını `%USERPROFILE%\.milestone-stone\config.json` olarak kopyala:
-
-```
-copy config.example.json %USERPROFILE%\.milestone-stone\config.json
+```json
+{
+  "schemaVersion": 1,
+  "project": "my-app",
+  "current": 0,
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "First release",
+      "status": "active",
+      "items": [
+        { "text": "Sign-in works", "done": true },
+        { "text": "Settings page", "done": false }
+      ]
+    },
+    { "id": "M1", "title": "Public beta", "status": "pending", "items": [ { "text": "Invite 10 users", "done": false } ] }
+  ]
+}
 ```
 
-2. `repos` listesine izlemek istediğin depoları `sahip/ad` olarak yaz. Yalnızca bu listedeki depolar taşa gelir; artık bakmadığın bir depoyu listeden çıkarman yeter. Dosya depoda başka bir yerdeyse ya da başka daldaysa depoyu nesne olarak yaz: `{ "repo": "sahip/ad", "path": "docs/milestones.json", "branch": "dev" }`. `intervalMinutes` kaç dakikada bir bakılacağı (en az 1, varsayılan 5), bütün depolar için.
-3. Depolardan biri özelse (private) bir token gerekir, aşağıya bak.
-4. Taşı yeniden başlat.
+The full format is in [SCHEMA.md](SCHEMA.md) and [milestones.schema.json](milestones.schema.json). A file that does not match the schema is never applied, so a broken edit cannot wipe the stone.
 
-Her deponun planının yerel kopyası `%USERPROFILE%\.milestone-stone\repos\` klasöründe (`sahip__ad.json`) durur. Ağ yoksa taş bu kopyaları gösterir.
+Ticks you make on the stone are kept on your computer and are never lost when a new version of the plan comes from GitHub. The stone does not write to GitHub: to share a tick, let Claude commit it, or edit the file in the repository.
 
-v0.3'ün tek depolu `config.json` biçimi (`"github": { "repo": ... }`) de çalışmaya devam eder. v0.7'ye geçerken eski `milestones.json` dosyası listedeki ilk deponun kopyası olur, böylece taşta attığın tikler kaybolmaz.
+## Claude skill
 
-Kimliği belirtilmemiş (token'sız) istekler için GitHub saatte 60 istek sınırı koyar. 5 dakikada bir bakan taş depo başına saatte 12 istek yapar, yani token'sız en fazla 4 depo rahat sığar. Daha fazlası için bir token ekle ya da `intervalMinutes` değerini büyüt.
+The `skills/milestone-stone` folder is a Claude skill. With it, Claude can:
 
-### Özel (private) depo, elle token ile
+- write a plan from your README or project notes,
+- tick an item when it really finishes that work in a watched repository (and tell you which one),
+- run the look-back and seal a milestone, only when you ask.
 
-Kurulum penceresiyle bağlandıysan bu adım gerekmez. Yalnızca okuma izni olan bir token'ı elle vermek istersen:
-
-1. GitHub'da **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
-2. **Repository access:** "Only select repositories" seç ve izlediğin depoları işaretle.
-3. **Permissions → Repository permissions → Contents:** "Read-only". Başka izin verme.
-4. Bir son kullanma tarihi seç ve token'ı oluştur.
-5. Token'ı `config.json` içindeki `token` alanına yapıştır (bütün depolar için geçerli; tek bir depoya ayrı token gerekiyorsa o deponun nesnesine `"token"` yaz). İstersen dosyaya yazmak yerine ortam değişkeni olarak ver (cmd'de bir kez, sonra taşı yeniden başlat):
-
-```
-setx MILESTONE_STONE_GITHUB_TOKEN "github_pat_..."
-```
-
-Token yanlışsa ya da süresi dolduysa taş son geçerli hali göstermeye devam eder ve nedenini terminale yazar (401: token yanlış ya da süresi dolmuş; 404: depo, yol ya da dal yanlış veya token o depoyu göremiyor). Token yalnızca senin bilgisayarında durur; `config.json` dosyasını bir depoya koyma.
-
-Ağ yoksa ya da GitHub hata verirse taş son geçerli hali göstermeye devam eder. Depodaki dosya şemaya uymuyorsa uygulanmaz. Taş GitHub'a hiçbir şey yazmaz. Taşa attığın + tikleri hiçbir zaman silinmez: depodan yeni bir plan gelse de, taşı yeniden başlatsan da, başka projeye geçip dönsen de tikli maddeler tikli kalır (her deponun kendi kopyasında, milestone id'si ve madde metniyle eşleşir). Depoda tiklenen maddeler de taşa gelir. Yerelde bir tiki geri alırsan ama depoda tikliyse, depodaki tik geri gelir.
-
-`config.json` dosyasını silersen ya da `"source"` değerini `"local"` yaparsan taş yerel dosya moduna (`milestones.json`) döner.
-
-## Claude skill'i
-
-`skills/milestone-stone` klasörü bir Claude skill'i. Claude ile konuşurken "M0 bitti", "M1'de Wikidata sorgusu tamam" ya da "PROJE.md'den milestone planı çıkar" dediğinde dosyayı günceller; taş kendini yeniler. GitHub modunda Claude, izlenen bir depoda bir maddeyi gerçekten bitirdiğinde o maddeyi kendisi tikler (commit'le) ve sana hangisini tiklediğini söyler; taşta geri alabilirsin. Mühürlemeyi hiçbir zaman sormadan yapmaz. `node skills\milestone-stone\scripts\stone.js repos` taşın izlediği depoları listeler. Claude izlenmeyen bir depoda plan bulursa taşa eklemeyi bir kez sorar; "evet" dersen `stone.js watch sahip/ad` ile ekler ve çalışan taş birkaç saniyede görür.
-
-Claude Code'da kurmak için klasörü kopyala:
+To install it in Claude Code:
 
 ```
 xcopy /E /I skills\milestone-stone %USERPROFILE%\.claude\skills\milestone-stone
 ```
 
+The skill needs Node.js; it checks every change against the schema before it writes.
 
-Skill dosyayı `scripts/stone.js` ile doğrulayıp atomik yazar, bu yüzden Node yüklü olmalı.
+## Your data and privacy
 
-## Test
+Everything stays on your computer, in `%USERPROFILE%\.milestone-stone\`:
+
+| File | What it holds |
+|---|---|
+| `config.json` | The repositories you watch and how often they are pulled |
+| `auth.json` | Your GitHub sign-in. The token is encrypted with Windows (DPAPI), so only your Windows account can read it |
+| `repos\owner__name.json` | The local copy of each repository's plan, with your ticks. The stone shows these when you are offline |
+| `milestones.json` | The plan in local mode (without GitHub) |
+| `prefs.json` | Size, position, language and tray options |
+| `activity.json` | The days you made progress, for the streak |
+
+What goes over the network:
+
+- The stone talks only to GitHub (`api.github.com`, and `github.com` for sign-in). There is no other server, no analytics and no tracking.
+- It **reads** the `milestones.json` file of the repositories you chose, every 5 minutes by default. It never writes to GitHub.
+- Without the private-repositories option, the sign-in asks for no permissions. With it, GitHub only offers OAuth apps full repository access (`repo`); the stone still only reads.
+- Links open in your own browser, and only if they point to `github.com`.
+
+To remove access: **Disconnect GitHub** in the tray deletes the token from this computer. To revoke it on GitHub too, go to **Settings → Applications → Authorized OAuth Apps** and remove "Milestone Stone".
+
+To uninstall, quit the stone, turn off **Start with Windows** first if it is on, then delete this folder and `%USERPROFILE%\.milestone-stone\`.
+
+### Security
+
+The windows run sandboxed with context isolation and a strict Content Security Policy (no remote code, no inline scripts). They cannot navigate away from the app's own pages, and every browser permission request is denied.
+
+## Troubleshooting
+
+- **A repository says "has a plan" but the stone shows only a "Getting started" milestone with two placeholder items ("Başlangıç" in Turkish).** Either the repository's plan is the empty starter plan, or the stone has not pulled it yet (see the next point). Ask Claude to write a real one ("Copy what to tell Claude" in the setup window), or edit `milestones.json` on GitHub.
+- **A repository is "not pulled yet" in the tray.** Use **Pull from GitHub now**. If it stays that way, quit the stone and start it with `npm start` in a terminal: the reason is printed there (401: the sign-in expired, 404: the repository, branch or path is wrong, 403: the rate limit).
+- **No notifications.** Check Windows notification settings and Do Not Disturb. When running with `npm start`, pinning `node_modules\electron\dist\electron.exe` to Start helps on some Windows versions.
+- **Many repositories without signing in.** GitHub allows 60 requests per hour without a sign-in, enough for about 4 repositories at the default interval. Connect with GitHub, or raise `intervalMinutes` in `config.json`.
+
+## Advanced
+
+Manual setup with `config.json` (repositories on another branch or path, personal access tokens) and the one-time GitHub OAuth app setup for people who build their own copy are described in the [Turkish guide](README.tr.md#github-modu-birden-fazla-proje). A starting point is [config.example.json](config.example.json).
+
+## Development
 
 ```
 npm test
 ```
+
+The tests run with Node's built-in test runner and need no Electron window.
+
+## License
+
+[MIT](LICENSE)

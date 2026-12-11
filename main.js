@@ -1,5 +1,5 @@
 // Milestone Stone — Windows desktop widget (Electron)
-const { app, BrowserWindow, ipcMain, screen, net, powerMonitor, Tray, Menu, Notification, nativeImage, shell, clipboard, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, net, powerMonitor, Tray, Menu, Notification, nativeImage, shell, clipboard, safeStorage, session } = require('electron');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -178,7 +178,7 @@ function createWindow() {
     skipTaskbar: true, hasShadow: false, focusable: true,
     alwaysOnTop: prefs.alwaysOnTop,
     icon: NOTIFY_ICON,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   win.setIgnoreMouseEvents(true, { forward: true });
   win.loadFile('index.html');
@@ -666,12 +666,10 @@ function openSetup() {
     width: 560, height: 680, minWidth: 460, minHeight: 520,
     title: T('setup.title'), icon: NOTIFY_ICON, autoHideMenuBar: true, show: false,
     backgroundColor: '#1c1a17',
-    webPreferences: { preload: path.join(__dirname, 'setup-preload.js'), contextIsolation: true }
+    webPreferences: { preload: path.join(__dirname, 'setup-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   setupWin.loadFile('setup.html');
   setupWin.once('ready-to-show', () => setupWin.show());
-  // Links in the page open in the browser, never inside the app.
-  setupWin.webContents.setWindowOpenHandler(({ url }) => { openLink(url); return { action: 'deny' }; });
   setupWin.on('closed', () => {
     setupWin = null;
     cancelLogin();
@@ -685,8 +683,18 @@ function sendSetup(channel, data) {
   if (setupWin && !setupWin.isDestroyed()) setupWin.webContents.send(channel, data);
 }
 
+// Only https links to github.com leave the app; anything else is ignored.
 function openLink(url) {
-  if (/^https:\/\/github\.com\//.test(url)) shell.openExternal(url);
+  let u;
+  try { u = new URL(String(url)); } catch { return; }
+  if (u.protocol === 'https:' && u.hostname === 'github.com' && !u.username && !u.password) shell.openExternal(u.href);
+}
+
+// "owner/name" as GitHub allows it. Repository names from the setup window
+// are checked before they go into an API path or a github.com link.
+const REPO_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
+function isRepoName(repo) {
+  return typeof repo === 'string' && REPO_NAME.test(repo) && !/\/\.\.?$/.test(repo);
 }
 
 // The token used to list repositories: the one from "Connect with GitHub",
@@ -776,6 +784,7 @@ ipcMain.handle('setup:repos', async () => {
 // Whether a repository has a plan. A repository already watched is checked on
 // the branch and path it is watched with.
 ipcMain.handle('setup:has-plan', (_e, repo, branch) => {
+  if (!isRepoName(repo)) return null;
   const watched = sources && sources.repos.find(r => r.repo.toLowerCase() === String(repo).toLowerCase());
   return auth.hasPlan({
     token: listingToken(), repo, fetch: net.fetch,
@@ -785,6 +794,7 @@ ipcMain.handle('setup:has-plan', (_e, repo, branch) => {
 });
 
 ipcMain.on('setup:create-plan', (_e, repo, branch) => {
+  if (!isRepoName(repo)) return;
   const plan = emptyPlan(String(repo).split('/')[1], lang);
   openLink(auth.newPlanUrl(repo, branch || 'main', JSON.stringify(plan, null, 2) + '\n'));
 });
@@ -845,6 +855,21 @@ ipcMain.on('drag-end', () => {
 
 ipcMain.on('hide', hideStone);
 ipcMain.on('quit', quit);
+
+// Both windows show local pages only: no navigation away from them, no new
+// windows (links go to the browser through openLink), no extra webviews.
+app.on('web-contents-created', (_e, contents) => {
+  contents.on('will-navigate', (e) => e.preventDefault());
+  contents.on('will-attach-webview', (e) => e.preventDefault());
+  contents.setWindowOpenHandler(({ url }) => { openLink(url); return { action: 'deny' }; });
+});
+
+// The pages ask for no browser permissions (camera, notifications, ...):
+// deny every request. Notifications are shown by this process, not the page.
+app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_wc, _perm, done) => done(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
+});
 
 // The tray keeps the app running while the stone is hidden.
 app.on('window-all-closed', () => { });
