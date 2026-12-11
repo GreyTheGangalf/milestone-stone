@@ -238,3 +238,15 @@ test('a pull after a local seal keeps the seal in the file', async () => {
     assert.strictEqual(s.current, 1);
     assert.ok(fs.readFileSync(dataFile, 'utf8').includes('went well'));
 });
+
+// The setup window asks the same URL for the file's metadata. A browser
+// cache (Electron's net.fetch) must not hand that answer to the poller.
+test('the poller asks GitHub without the browser cache', async () => {
+    const gh = fakeGithub();
+    const seen = [];
+    const fetch = (url, opts) => { seen.push(opts.cache); return gh.fetch(url, opts); };
+    const dir = tmpDir();
+    const poller = createGithubPoller({ config: CONFIG, dataFile: path.join(dir, 'copy.json'), fetch, log: () => { } });
+    assert.strictEqual(await poller.pollOnce(), 'updated');
+    assert.deepStrictEqual(seen, ['no-store']);
+});

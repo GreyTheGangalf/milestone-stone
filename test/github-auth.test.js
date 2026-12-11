@@ -115,3 +115,10 @@ test('the token is stored encrypted and read back', () => {
     assert.ok(auth.clearAuth(file));
     assert.strictEqual(auth.loadAuth(file, crypto), null);
 });
+
+test('hasPlan asks GitHub without the browser cache', async () => {
+    let cache;
+    const fetch = async (_url, opts) => { cache = opts.cache; return { status: 200, ok: true }; };
+    assert.strictEqual(await auth.hasPlan({ token: 't', repo: 'me/app', fetch }), true);
+    assert.strictEqual(cache, 'no-store');
+});

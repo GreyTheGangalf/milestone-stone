@@ -144,7 +144,9 @@ async function hasPlan({ token, repo, branch = 'main', path = 'milestones.json',
     const p = path.split('/').map(encodeURIComponent).join('/');
     const url = `${API}/repos/${repo}/contents/${p}?ref=${encodeURIComponent(branch)}`;
     try {
-        const res = await fetch(url, { method: 'GET', headers: apiHeaders(token), signal: AbortSignal.timeout(TIMEOUT_MS) });
+        // no-store: this metadata answer must not be cached for the poller, which
+        // asks the same URL for the raw file (see remote.js).
+        const res = await fetch(url, { method: 'GET', headers: apiHeaders(token), cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
         if (res.status === 404) return false;
         return res.ok ? true : null;
     } catch { return null; }
