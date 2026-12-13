@@ -124,6 +124,16 @@
             // A new, empty plan (setup window, and the stone before the first pull)
             'plan.firstTitle': 'Başlangıç',
             'plan.firstItems': ['Milestone planı yazıldı', 'İlk iş bitti'],
+            // Local mode (no GitHub): the plan on this computer only (v1.0)
+            'plan.localProject': 'İlk projem',
+
+            // Tray: Claude skill (v1.0)
+            'tray.installSkill': 'Claude skill\'ini kur',
+            'tray.updateSkill': 'Claude skill\'ini güncelle',
+            'skill.installedTitle': 'Claude skill\'i kuruldu',
+            'skill.updatedTitle': 'Claude skill\'i güncellendi',
+            'skill.installedBody': 'Claude Code bir sonraki oturumda görecek. claude.ai için açılan klasörü zip\'leyip Customize > Skills\'ten yükle.',
+            'skill.failedTitle': 'Skill kurulamadı',
         },
         en: {
             appName: 'Milestone Stone',
@@ -236,6 +246,14 @@
 
             'plan.firstTitle': 'Getting started',
             'plan.firstItems': ['Milestone plan written', 'First task done'],
+            'plan.localProject': 'My first project',
+
+            'tray.installSkill': 'Install the Claude skill',
+            'tray.updateSkill': 'Update the Claude skill',
+            'skill.installedTitle': 'Claude skill installed',
+            'skill.updatedTitle': 'Claude skill updated',
+            'skill.installedBody': 'Claude Code picks it up in its next session. For claude.ai, zip the folder that opened and upload it under Customize > Skills.',
+            'skill.failedTitle': 'Could not install the skill',
         }
     };
 

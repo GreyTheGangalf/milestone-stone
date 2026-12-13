@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "project": "Sample project",
+  "updatedAt": null,
+  "updatedBy": null,
+  "settings": {
+    "alwaysOnTop": true,
+    "staleDays": 5
+  },
+  "current": 0,
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "Setup",
+      "status": "active",
+      "items": [
+        {
+          "text": "Repository created",
+          "done": false
+        },
+        {
+          "text": "Development environment works",
+          "done": false
+        },
+        {
+          "text": "First commit pushed",
+          "done": false
+        }
+      ],
+      "startedAt": null,
+      "lastProgress": null,
+      "doneAt": null,
+      "retro": ""
+    },
+    {
+      "id": "M1",
+      "title": "Data model",
+      "status": "pending",
+      "items": [
+        {
+          "text": "Schema written",
+          "done": false
+        },
+        {
+          "text": "Sample data added",
+          "done": false
+        },
+        {
+          "text": "Validation works",
+          "done": false
+        }
+      ],
+      "startedAt": null,
+      "lastProgress": null,
+      "doneAt": null,
+      "retro": ""
+    },
+    {
+      "id": "M2",
+      "title": "Core feature",
+      "status": "pending",
+      "items": [
+        {
+          "text": "Main screen works",
+          "done": false
+        },
+        {
+          "text": "Saving works",
+          "done": false
+        },
+        {
+          "text": "Errors are shown",
+          "done": false
+        }
+      ],
+      "startedAt": null,
+      "lastProgress": null,
+      "doneAt": null,
+      "retro": ""
+    },
+    {
+      "id": "M3",
+      "title": "Tests",
+      "status": "pending",
+      "items": [
+        {
+          "text": "Unit tests pass",
+          "done": false
+        },
+        {
+          "text": "One end-to-end test",
+          "done": false
+        }
+      ],
+      "startedAt": null,
+      "lastProgress": null,
+      "doneAt": null,
+      "retro": ""
+    },
+    {
+      "id": "M4",
+      "title": "Design",
+      "status": "pending",
+      "items": [
+        {
+          "text": "Colors and type chosen",
+          "done": false
+        },
+        {
+          "text": "Empty states drawn",
+          "done": false
+        }
+      ],
+      "startedAt": null,
+      "lastProgress": null,
+      "doneAt": null,
+      "retro": ""
+    },
+    {
+      "id": "M5",
+      "title": "Docs",
+      "status": "pending",
+      "items": [
+        {
+          "text": "README written",
+          "done": false
+        },
+        {
+          "text": "Screenshots added",
+          "done": false
+        }
+      ],
+      "startedAt": null,
+      "lastProgress": null,
+      "doneAt": null,
+      "retro": ""
+    },
+    {
+      "id": "M6",
+      "title": "Beta",
+      "status": "pending",
+      "items": [
+        {
+          "text": "Five people tried it",
+          "done": false
+        },
+        {
+          "text": "Feedback collected",
+          "done": false
+        }
+      ],
+      "startedAt": null,
+      "lastProgress": null,
+      "doneAt": null,
+      "retro": ""
+    },
+    {
+      "id": "M7",
+      "title": "Release",
+      "status": "pending",
+      "items": [
+        {
+          "text": "Version tagged",
+          "done": false
+        },
+        {
+          "text": "Release notes written",
+          "done": false
+        }
+      ],
+      "startedAt": null,
+      "lastProgress": null,
+      "doneAt": null,
+      "retro": ""
+    }
+  ]
+}

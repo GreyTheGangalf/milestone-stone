@@ -7,7 +7,8 @@ const path = require('path');
 const { loadSources, repoKey, cacheFile, readCache, mostRecent, seedFromLegacy, shortName } = require('../sources');
 const { keepLocalTicks } = require('../remote');
 
-const TEMPLATE = path.join(__dirname, '..', 'milestones.json');
+// A sample plan with several milestones (the app's own template is a small one).
+const TEMPLATE = path.join(__dirname, 'fixtures', 'sample-plan.json');
 
 function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'stone-sources-')); }
 function writeConfig(cfg) {

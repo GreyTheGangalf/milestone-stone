@@ -7,7 +7,8 @@ const path = require('path');
 const { createStore } = require('../store');
 const { loadConfig, createGithubPoller, contentsUrl, keepLocalTicks } = require('../remote');
 
-const TEMPLATE = path.join(__dirname, '..', 'milestones.json');
+// A sample plan with several milestones (the app's own template is a small one).
+const TEMPLATE = path.join(__dirname, 'fixtures', 'sample-plan.json');
 const CONFIG = { repo: 'me/notes', path: 'milestones.json', branch: 'main', intervalMinutes: 5, token: '' };
 
 function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'stone-remote-')); }

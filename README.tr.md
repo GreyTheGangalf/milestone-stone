@@ -1,4 +1,4 @@
-# Milestone Taşı (v0.8)
+# Milestone Taşı (v1.0)
 
 [English](README.md)
 
@@ -6,8 +6,11 @@ Masaüstünün sağ alt köşesinde duran küçük bir taş. Ortasındaki yuvarl
 
 ## Kurulum (Windows)
 
-1. Node.js yüklü değilse https://nodejs.org adresinden LTS sürümünü kur.
-2. Bu klasörde bir terminal aç (klasörde boş bir yere Shift + sağ tık, "Terminalde aç"):
+1. [Son sürümden](https://github.com/GreyTheGangalf/milestone-stone/releases/latest) `Milestone-Stone-Setup-x.y.z.exe` dosyasını indir.
+2. Çalıştır. Yalnızca senin Windows kullanıcın için kurulur (yönetici izni istemez) ve taşı başlatır. Başlat menüsünde **Milestone Stone** olarak durur.
+3. Kurulum dosyası henüz imzalı değil, bu yüzden Windows SmartScreen "Windows bilgisayarınızı korudu" diyebilir. **Ek bilgi**'ye, sonra **Yine de çalıştır**'a bas.
+
+Kaynaktan çalıştırmak istersen: Node.js'in LTS sürümünü kur (https://nodejs.org), bu klasörde bir terminal aç ve:
 
 ```
 npm install
@@ -49,13 +52,16 @@ Taş açıkken görev çubuğunda, saatin yanındaki gizli simgeler (^) arasınd
 - **Tamamlanınca bildirim gönder:** taş bir milestone'un bütün maddelerinin tamamlandığını dışarıdan öğrendiğinde (skill, GitHub ya da dosyayı elle düzenleme) motive edici bir Windows bildirimi gönderir. Bildirime tıklayınca taş açılır ve mühürlemeye hazır olur. Taşın üstünde kendin tiklediğinde bildirim gelmez, çünkü Mühürle düğmesi zaten çıkar.
 - **Mühürlerken ses çal:** mühürleme sesini açar ya da kapatır.
 - **Dene → Bildirim / Mühürleme anı:** ikisini de gerçek bir milestone'u bitirmeden görmek için.
+- **Claude skill'ini kur** (kuruluysa **güncelle**): skill'i Claude Code'un klasörüne kopyalar ve klasörü açar (aşağıya bak).
 - **GitHub'dan şimdi çek** (yalnızca GitHub modunda, bütün depolar)
 - **GitHub bağlantısını kes** (bağlıysan): bu bilgisayardaki token'ı siler. GitHub'daki izni tamamen kaldırmak için GitHub'da **Settings → Applications → Authorized OAuth Apps** sayfasından "Milestone Stone"u kaldır.
 - **Taşı kapat:** uygulamadan çıkar.
 
 Bu ayarlar ve taşın yeri `%USERPROFILE%\.milestone-stone\prefs.json` dosyasında saklanır. Seri için ilerleme yapılan günler `activity.json` dosyasında tutulur. `milestones.json` içindeki eski `settings.alwaysOnTop` ayarı artık kullanılmıyor.
 
-`npm start` ile çalışırken **Windows açılınca başlat**, bu klasördeki Electron'u başlatır; klasörü taşırsan seçeneği kapatıp yeniden aç.
+`npm start` ile çalışırken **Windows açılınca başlat**, bu klasördeki Electron'u başlatır; klasörü taşırsan seçeneği kapatıp yeniden aç. Kurulumla gelen taşta böyle bir şey gerekmez.
+
+**Kaldırmak için:** **Ayarlar → Uygulamalar → Yüklü uygulamalar → Milestone Stone → Kaldır**. Bu, **Windows açılınca başlat** kaydını da siler. Planların ve ayarların (`%USERPROFILE%\.milestone-stone\`) silinmez; istersen o klasörü de sil.
 
 **Bildirim gelmiyorsa:** Windows ayarlarında bildirimlerin ve "Rahatsız etmeyin" modunun durumuna bak. `npm start` ile çalışırken bildirim yine de gelmezse `node_modules\electron\dist\electron.exe` dosyasına sağ tıklayıp "Başlat'a sabitle" de; Windows bazı sürümlerde bildirim için Başlat menüsünde bir kayıt istiyor.
 
@@ -142,7 +148,9 @@ Ağ yoksa ya da GitHub hata verirse taş son geçerli hali göstermeye devam ede
 
 `skills/milestone-stone` klasörü bir Claude skill'i. Claude ile konuşurken "M0 bitti", "M1'de Wikidata sorgusu tamam" ya da "PROJE.md'den milestone planı çıkar" dediğinde dosyayı günceller; taş kendini yeniler. GitHub modunda Claude, izlenen bir depoda bir maddeyi gerçekten bitirdiğinde o maddeyi kendisi tikler (commit'le) ve sana hangisini tiklediğini söyler; taşta geri alabilirsin. Mühürlemeyi hiçbir zaman sormadan yapmaz. `node skills\milestone-stone\scripts\stone.js repos` taşın izlediği depoları listeler. Claude izlenmeyen bir depoda plan bulursa taşa eklemeyi bir kez sorar; "evet" dersen `stone.js watch sahip/ad` ile ekler ve çalışan taş birkaç saniyede görür.
 
-Claude Code'da kurmak için klasörü kopyala:
+Kurmak için tepsi menüsünden **Claude skill'ini kur**'u seç. Skill `%USERPROFILE%\.claude\skills\milestone-stone` klasörüne kopyalanır (Claude Code orada bulur) ve klasör açılır. claude.ai'da kullanmak için bu klasöre sağ tıklayıp **Gönder → Sıkıştırılmış (zip) klasör** de ve zip'i **Customize → Skills** sayfasından (https://claude.ai/customize/skills) yükle. Taşı güncelledikten sonra **Claude skill'ini güncelle** yeni sürümü kopyalar.
+
+Kaynaktan çalışıyorsan aynı kopyalama:
 
 ```
 xcopy /E /I skills\milestone-stone %USERPROFILE%\.claude\skills\milestone-stone
@@ -151,11 +159,20 @@ xcopy /E /I skills\milestone-stone %USERPROFILE%\.claude\skills\milestone-stone
 
 Skill dosyayı `scripts/stone.js` ile doğrulayıp atomik yazar, bu yüzden Node yüklü olmalı.
 
-## Test
+## Test ve paketleme
 
 ```
 npm test
 ```
+
+Kurulum dosyasını üretmek için (Windows'ta):
+
+```
+npm install
+npm run dist
+```
+
+Dosya `dist\Milestone-Stone-Setup-<sürüm>.exe` olarak çıkar; sürüm `package.json`'dan gelir.
 
 ## Lisans
 

@@ -18,20 +18,23 @@ The plan is a plain `milestones.json` file. It can live in each project's GitHub
 
 ## Requirements
 
-- Windows 10 or 11
-- [Node.js](https://nodejs.org) (LTS)
+- Windows 10 or 11 (64-bit)
 - A GitHub account, if you want the plans to come from your repositories. Without one the stone works on a local file.
 
 ## Install
 
-There is no installer yet. Download or clone this repository, open a terminal in its folder and run:
+1. Download `Milestone-Stone-Setup-x.y.z.exe` from the [latest release](https://github.com/GreyTheGangalf/milestone-stone/releases/latest).
+2. Run it. It installs for your Windows user only (no administrator rights) and starts the stone.
+3. The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+To start the stone with Windows, use **Start with Windows** in the tray menu. The stone is also in the Start menu as **Milestone Stone**.
+
+To run it from source instead, install [Node.js](https://nodejs.org) (LTS), then in this folder:
 
 ```
 npm install
 npm start
 ```
-
-To start the stone with Windows, use **Start with Windows** in the tray menu. It starts the copy in this folder, so turn the option off and on again if you move the folder.
 
 ## First start
 
@@ -111,7 +114,9 @@ The `skills/milestone-stone` folder is a Claude skill. With it, Claude can:
 - tick an item when it really finishes that work in a watched repository (and tell you which one),
 - run the look-back and seal a milestone, only when you ask.
 
-To install it in Claude Code:
+To install it, choose **Install the Claude skill** in the tray menu. It copies the skill to `%USERPROFILE%\.claude\skills\milestone-stone`, where Claude Code finds it, and opens that folder. To use it on claude.ai, zip that folder (right-click, **Send to → Compressed (zipped) folder**) and upload the zip under **Customize → Skills** (https://claude.ai/customize/skills). After updating the stone, choose **Update the Claude skill** to copy the new version.
+
+From source, the same copy is:
 
 ```
 xcopy /E /I skills\milestone-stone %USERPROFILE%\.claude\skills\milestone-stone
@@ -141,7 +146,7 @@ What goes over the network:
 
 To remove access: **Disconnect GitHub** in the tray deletes the token from this computer. To revoke it on GitHub too, go to **Settings → Applications → Authorized OAuth Apps** and remove "Milestone Stone".
 
-To uninstall, quit the stone, turn off **Start with Windows** first if it is on, then delete this folder and `%USERPROFILE%\.milestone-stone\`.
+To uninstall, use **Settings → Apps → Installed apps → Milestone Stone → Uninstall**. This also removes the **Start with Windows** entry. Your plans and settings in `%USERPROFILE%\.milestone-stone\` are kept; delete that folder too if you want them gone. The Claude skill stays in `%USERPROFILE%\.claude\skills\milestone-stone` until you delete it.
 
 ### Security
 
@@ -150,7 +155,7 @@ The windows run sandboxed with context isolation and a strict Content Security P
 ## Troubleshooting
 
 - **A repository says "has a plan" but the stone shows only a "Getting started" milestone with two placeholder items ("Başlangıç" in Turkish).** Either the repository's plan is the empty starter plan, or the stone has not pulled it yet (see the next point). Ask Claude to write a real one ("Copy what to tell Claude" in the setup window), or edit `milestones.json` on GitHub.
-- **A repository is "not pulled yet" in the tray.** Use **Pull from GitHub now**. If it stays that way, quit the stone and start it with `npm start` in a terminal: the reason is printed there (401: the sign-in expired, 404: the repository, branch or path is wrong, 403: the rate limit).
+- **A repository is "not pulled yet" in the tray.** Use **Pull from GitHub now**. If it stays that way, run the stone from source with `npm start` in a terminal: the reason is printed there (401: the sign-in expired, 404: the repository, branch or path is wrong, 403: the rate limit).
 - **No notifications.** Check Windows notification settings and Do Not Disturb. When running with `npm start`, pinning `node_modules\electron\dist\electron.exe` to Start helps on some Windows versions.
 - **Many repositories without signing in.** GitHub allows 60 requests per hour without a sign-in, enough for about 4 repositories at the default interval. Connect with GitHub, or raise `intervalMinutes` in `config.json`.
 
@@ -165,6 +170,15 @@ npm test
 ```
 
 The tests run with Node's built-in test runner and need no Electron window.
+
+To build the installer (on Windows):
+
+```
+npm install
+npm run dist
+```
+
+The setup file is written to `dist\Milestone-Stone-Setup-<version>.exe`. The version comes from `package.json`.
 
 ## License
 
