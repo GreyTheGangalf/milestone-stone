@@ -1,14 +1,64 @@
 {
   "name": "milestone-stone",
-  "version": "0.8.0",
-  "description": "Milestone stays in desktop, serves as a reminder and adds a pleasant touch. ",
+  "productName": "Milestone Stone",
+  "version": "1.0.0",
+  "description": "A small stone on your Windows desktop that keeps your project's current milestone in view.",
+  "author": "GreyTheGangalf",
+  "homepage": "https://github.com/GreyTheGangalf/milestone-stone",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GreyTheGangalf/milestone-stone.git"
+  },
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "latest"
+    "electron": "^45.4.1",
+    "electron-builder": "^26.0.12"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "build": {
+    "appId": "com.greythegangalf.milestone-stone",
+    "productName": "Milestone Stone",
+    "copyright": "Copyright (c) 2026 GreyTheGangalf",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "*.js",
+      "*.html",
+      "milestones.json",
+      "milestones.schema.json",
+      "assets/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "skills/milestone-stone",
+        "to": "skills/milestone-stone"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Milestone-Stone-Setup-${version}.exe",
+      "shortcutName": "Milestone Stone",
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
+    },
+    "publish": null
+  }
 }

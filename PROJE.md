@@ -2,7 +2,7 @@
 
 Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük bir taş. Amaç, milestone'larla ilerlemeyi hem hatırlatıcı hem de eğlenceli hale getirmek. Her milestone tamamlandığında kısa bir geriye bakış yapılır, ardından taş mühürlenir.
 
-İlk kullanım alanı: Türkiye Halüsinasyon Haritası projesinin M0–M7 milestone'ları. Uzun vadede başka kullanıcıların da kurabileceği bir "skill + widget" paketi olması hedefleniyor.
+İlk kullanım alanı Türkiye Halüsinasyon Haritası projesinin milestone'larıydı. v1.0 ile herkesin kurabileceği bir "skill + widget" paketi: tek bir kurulum `.exe`'si ve tepsiden kurulan Claude skill'i.
 
 ## Mimari
 
@@ -20,7 +20,10 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
   - `github-auth.js`: "GitHub ile bağlan" (cihaz kodu akışı, OAuth App), kullanıcının depolarını listeleme, depoda plan var mı bakma, token'ı Windows'un şifrelemesiyle (`safeStorage`) `auth.json`'da saklama.
   - `setup.html` + `setup-preload.js`: kurulum penceresi (ilk açılışta ve tepsiden "Depoları seç…"). `config.json`'u o yazar; kimse elle düzenlemez.
   - `i18n.js`: Türkçe ve İngilizce metinler. Tepsi, bildirim, taş ve kurulum penceresi aynı tabloyu kullanır. Dil `prefs.json` içinde (`auto` Windows dilini izler).
-  - `assets/`: uygulama simgesi (`icon.svg` kaynak; `icon.ico` tepsi ve ileride .exe için, `icon.png` bildirim için).
+  - `skill-install.js`: paketle gelen skill'i `%USERPROFILE%\.claude\skills\milestone-stone` klasörüne kopyalar (tepsi: "Claude skill'ini kur").
+  - `assets/`: uygulama simgesi (`icon.svg` kaynak; `icon.ico` tepsi ve .exe için, `icon.png` bildirim için).
+  - `milestones.json` (uygulamadaki): yalnızca son yedek şablon, genel bir "İlk projem" planı. Yerel modda dosya yoksa taş kullanıcının dilinde küçük bir başlangıç planı yazar.
+- **Paketleme**: `npm run dist` (electron-builder, `package.json` içindeki `build`). Tek kullanıcılık NSIS kurulumu `dist\Milestone-Stone-Setup-<sürüm>.exe`; skill `resources\skills` altında asar dışında durur ki dosya olarak kopyalanabilsin. `build/installer.nsh` kaldırırken "Windows açılınca başlat" kaydını siler. appId (`com.greythegangalf.milestone-stone`) bildirimlerin AppUserModelID'siyle aynı olmalı.
 - **Şema**: `SCHEMA.md` ve `milestones.schema.json` (sürüm 1).
 - **Skill v0** (`skills/milestone-stone`): Claude ile konuşurken aynı JSON dosyasını okuyup yazar. "M0 bitti" denince retroyu yürütür ve taşı mühürler; PROJE.md'den ya da konuşmadan plan çıkarabilir. `scripts/stone.js` dosyayı doğrulayıp atomik yazar.
 
@@ -42,6 +45,8 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 - Planı olmayan depoda taş kendisi dosya oluşturmaz: GitHub'ın "yeni dosya" sayfasını boş planla doldurup açar ya da Claude'a söylenecek cümleyi kopyalar.
 - Skill izlenmeyen bir depoda plan bulursa taşa eklemeyi bir kez sorar; onaylanırsa `stone.js watch` ile ekler, çalışan taş birkaç saniyede görür.
 - Depo etiketi taşın tepesinde küçük bir taş levha: taşla birlikte küçülmez ki her boyutta okunsun; plan açıkken ve kesik sırasında gizlenir.
+- Kurulum kullanıcı başına ve yönetici izni istemez. Kaldırma kullanıcının verisini (`.milestone-stone`) ve kopyalanan skill'i silmez.
+- v1.0'da otomatik güncelleme yok: yeni sürüm GitHub Releases'ten elle indirilir. Kod imzalama ve yayımlama ayrıca konuşulacak.
 
 ## Durum
 
@@ -59,7 +64,9 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 
 **v0.7 (2026-12-09):** Birden fazla proje: `config.json`'da izlenen depo listesi, her depo için ayrı yerel kopya, taş en son hareket eden projeyi gösterir, tepsiden Proje seçimi, taşın tepesinde depo etiketi, başka projede tamamlanan milestone için proje adlı bildirim, geçişte orada mühürlenen taş için kesik. Skill izlenen depoda bitirdiği maddeyi kendisi tikler. Windows'ta denendi (2026-12-09).
 
-**v0.8 (2026-12-10):** Kurulum penceresi: GitHub ile cihaz koduyla bağlanma, token Windows'ta şifreli, depoları listeden seçme (tepsiden "Depoları seç…"), planı olmayan depo için GitHub'da boş plan ya da Claude'a çıkarttırma. `config.json` değişince taş yeniden başlamadan yeni listeyi izler. İngilizce arayüz ve tepsiden dil seçimi. Skill izlenmeyen depodaki planı taşa eklemeyi önerir (`stone.js watch`). Windows'ta henüz denenmedi.
+**v0.8 (2026-12-10):** Kurulum penceresi: GitHub ile cihaz koduyla bağlanma, token Windows'ta şifreli, depoları listeden seçme (tepsiden "Depoları seç…"), planı olmayan depo için GitHub'da boş plan ya da Claude'a çıkarttırma. `config.json` değişince taş yeniden başlamadan yeni listeyi izler. İngilizce arayüz ve tepsiden dil seçimi. Skill izlenmeyen depodaki planı taşa eklemeyi önerir (`stone.js watch`). Windows'ta denendi (2026-12-10).
+
+**v1.0 (2026-12-13):** Windows kurulum dosyası (electron-builder, NSIS, tek kullanıcı), tepsiden "Claude skill'ini kur / güncelle", yerel modda genel başlangıç planı (Halüsinasyon planı artık şablon değil), kaldırırken otomatik başlatma kaydı silinir, sıkı CSP ve sandbox (PR #9), MIT lisansı. Windows'ta henüz denenmedi.
 
 ## Yol haritası (öncelik sırasıyla)
 
@@ -70,7 +77,7 @@ Masaüstünün kenarında duran, projenin aktif milestone'unu gösteren küçük
 5. ~~**Mühürleme anı**~~, seri ve sayaç (v0.5) yapıldı; samuray kesiği ve yeni ses (v0.6).
 6. ~~**Birden fazla proje**~~ (v0.7).
 7. ~~**Kolay kurulum**~~ ve İngilizce (v0.8).
-8. **Paketleme ve skill kurulumu**: electron-builder ile tek bir `.exe`; tepsiden "Claude skill'ini kur" (Claude Code klasörüne kopyalama, claude.ai için zip).
+8. ~~**Paketleme ve skill kurulumu**~~ (v1.0). Sonra: kod imzalama, GitHub Releases'e yayımlama, otomatik güncelleme (electron-updater).
 9. **Retro geçmişi**: mühürlenmiş taşların notlarını bir arada görmek.
 
 ## Claude Projesi için talimat önerisi

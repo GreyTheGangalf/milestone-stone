@@ -7,7 +7,8 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { createStore, validate } = require('../store');
 
-const TEMPLATE = path.join(__dirname, '..', 'milestones.json');
+// A sample plan with several milestones (the app's own template is a small one).
+const TEMPLATE = path.join(__dirname, 'fixtures', 'sample-plan.json');
 const STONE = path.join(__dirname, '..', 'skills', 'milestone-stone', 'scripts', 'stone.js');
 
 test('stone.js exists where the tests expect it', () => {
@@ -98,4 +99,10 @@ test('stone.js refuses to write an invalid file', () => {
         err => String(err.stderr).includes('not written, does not match schema')
     );
     assert.strictEqual(fs.readFileSync(dataFile, 'utf8'), before);
+});
+test('the template shipped with the app is a valid, general plan', () => {
+    const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'milestones.json'), 'utf8'));
+    assert.strictEqual(validate(shipped), null);
+    assert.strictEqual(shipped.current, 0);
+    assert.strictEqual(shipped.milestones[0].status, 'active');
 });

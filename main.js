@@ -11,6 +11,7 @@ const { findNewlyCompleted, findNewlySealed, completionMessage, progressSummary 
 const { localDay, addDay, loadActivity, saveActivity, madeProgress, summary } = require('./stats');
 const { resolveLanguage, t } = require('./i18n');
 const auth = require('./github-auth');
+const { skillTarget, isInstalled, installSkill } = require('./skill-install');
 
 // The state file lives in a fixed place so the skill can read and write it too:
 // %USERPROFILE%\.milestone-stone\milestones.json
@@ -31,6 +32,12 @@ const ACTIVITY_FILE = path.join(DATA_DIR, 'activity.json');
 const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
 // The first copy of a watched repository's plan before it is pulled (v0.8).
 const NEW_PLAN_FILE = path.join(DATA_DIR, 'new-plan.json');
+// The Claude skill that comes with the app (v1.0). The installer puts it next
+// to app.asar (extraResources in package.json), so it can be copied as files.
+const SKILL_SOURCE = app.isPackaged
+  ? path.join(process.resourcesPath, 'skills', 'milestone-stone')
+  : path.join(__dirname, 'skills', 'milestone-stone');
+const SKILL_TARGET = skillTarget(os.homedir());
 
 const ICON_DIR = path.join(__dirname, 'assets');
 const TRAY_ICON = path.join(ICON_DIR, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
@@ -149,12 +156,15 @@ function start() {
 // own writes and half-written/corrupt files.
 // `repo` is the watched repository the file belongs to (GitHub mode). Until
 // its plan is pulled, the stone shows a small empty plan named after it.
+// In local mode a missing file starts as a small plan in the user's language
+// (v1.0); milestones.json in the app is only the last fallback.
 function openStore(file, repo = null) {
   if (store) fs.unwatchFile(dataFile);
   dataFile = file;
   let templateFile = TEMPLATE_FILE;
-  if (repo && !fs.existsSync(file)) {
-    try { writeJson(NEW_PLAN_FILE, emptyPlan(shortName(repo), lang)); templateFile = NEW_PLAN_FILE; }
+  if (!fs.existsSync(file)) {
+    const name = repo ? shortName(repo) : T('plan.localProject');
+    try { writeJson(NEW_PLAN_FILE, emptyPlan(name, lang)); templateFile = NEW_PLAN_FILE; }
     catch (e) { console.warn(`[milestone-stone] could not write ${NEW_PLAN_FILE}: ${e.message}`); }
   }
   store = createStore({ dataFile, templateFile });
@@ -332,6 +342,25 @@ function setOpenAtLogin(on) {
   updateTrayMenu();
 }
 
+// --- Claude skill (v1.0) -------------------------------------------------------
+// Copies the bundled skill to %USERPROFILE%\.claude\skills\milestone-stone for
+// Claude Code and opens that folder (claude.ai takes it as a zip upload).
+function installClaudeSkill() {
+  let title, body;
+  try {
+    const { updated } = installSkill(SKILL_SOURCE, SKILL_TARGET);
+    title = T(updated ? 'skill.updatedTitle' : 'skill.installedTitle');
+    body = T('skill.installedBody');
+    shell.openPath(SKILL_TARGET);
+  } catch (e) {
+    console.warn(`[milestone-stone] could not install the skill: ${e.message}`);
+    title = T('skill.failedTitle');
+    body = e.message;
+  }
+  if (Notification.isSupported()) new Notification({ title, body, icon: NOTIFY_ICON }).show();
+  updateTrayMenu();
+}
+
 // --- Tray (the hidden icons next to the clock) ---------------------------------
 // Windows shows an empty slot when the tray image cannot be read, so fall back
 // to the PNG (scaled to tray size) if the .ico is missing or unreadable.
@@ -399,6 +428,7 @@ function updateTrayMenu() {
       ]
     }
   ];
+  template.push({ type: 'separator' }, { label: isInstalled(SKILL_TARGET) ? T('tray.updateSkill') : T('tray.installSkill'), click: installClaudeSkill });
   if (pollers.size) template.push({ label: T('tray.pullNow'), click: pollAllNow });
   if (account) template.push({ label: T('tray.disconnect', { login: account.login || 'GitHub' }), click: disconnect });
   template.push({ type: 'separator' }, { label: T('tray.quit'), click: quit });
