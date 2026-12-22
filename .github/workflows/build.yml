@@ -1,0 +1,37 @@
+# Builds the Windows installer from this repository on a GitHub-hosted runner.
+# The installer is uploaded as a workflow artifact, so a signing service can
+# verify that the binary was built from this source (SignPath, see CODE_SIGNING.md).
+# Publishing a release stays a manual step.
+name: Build Windows installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - run: npm run dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: dist/Milestone-Stone-Setup-*.exe
+          if-no-files-found: error

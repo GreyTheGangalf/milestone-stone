@@ -180,6 +180,10 @@ npm run dist
 
 The setup file is written to `dist\Milestone-Stone-Setup-<version>.exe`. The version comes from `package.json`.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). The application is pending, so releases up to 1.0.0 are not signed yet. Who builds, reviews and approves signed releases, and the privacy policy, are in [CODE_SIGNING.md](CODE_SIGNING.md).
+
 ## License
 
 [MIT](LICENSE)

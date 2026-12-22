@@ -174,6 +174,10 @@ npm run dist
 
 Dosya `dist\Milestone-Stone-Setup-<sürüm>.exe` olarak çıkar; sürüm `package.json`'dan gelir.
 
+## Kod imzalama politikası (Code signing policy)
+
+Ücretsiz kod imzalama [SignPath.io](https://signpath.io) tarafından, sertifika [SignPath Foundation](https://signpath.org) tarafından sağlanır. Başvuru sürüyor; 1.0.0'a kadarki sürümler henüz imzalı değil. Kimin derlediği, gözden geçirdiği ve onayladığı ile gizlilik politikası [CODE_SIGNING.md](CODE_SIGNING.md) dosyasında.
+
 ## Lisans
 
 MIT. Ayrıntı için [LICENSE](LICENSE).
